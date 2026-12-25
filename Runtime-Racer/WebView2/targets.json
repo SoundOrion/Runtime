@@ -32,5 +32,28 @@
     "ExecutionScanLimit": 8,
     "RecentClosedLimit": 4
   },
-  "EventLogFolder": ""
+  "EventLogFolder": "",
+  "MailNotification": {
+    "Enabled": false,
+    "Provider": "SMTP",
+    "SmtpHost": "",
+    "SmtpPort": 587,
+    "EnableSsl": true,
+    "Username": "",
+    "PasswordEnvironment": "RUNTIME_SMTP_PASSWORD",
+    "TenantId": "",
+    "ClientId": "",
+    "SecretEnvironment": "RUNTIME_GRAPH_SECRET",
+    "From": "",
+    "To": [],
+    "NotifyWarning": false,
+    "NotifyFailure": true,
+    "NotifyOffline": true,
+    "NotifyRecovery": true,
+    "ReminderMinutes": 60,
+    "AttachScreenshot": true,
+    "ScreenshotDelaySeconds": 2,
+    "ScreenshotFolder": "",
+    "FocusOnAlert": true
+  }
 }

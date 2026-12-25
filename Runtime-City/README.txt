@@ -1,4 +1,6 @@
-﻿RUNTIME CITY　Temporal 簡易監視版 v5
+﻿RUNTIME v6 画像付きメール通知は同梱の Mail-Guide.md を参照してください。
+
+RUNTIME CITY　Temporal 簡易監視版 v5
 
 ■ v5 での変更
 既存の Temporal CSV と targets.json を使用できます。追加の監視APIは不要です。

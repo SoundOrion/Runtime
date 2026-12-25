@@ -987,6 +987,49 @@ function ingest(data){
    freshness();patrol()
 
 }
+// Called only after a successful native live import. Never process demo or replay.
+const mailOpen=new Map()
+function mailObserve(rows,opts,now=Date.now()){
+ const changes=[]
+ for(const h of rows){
+  const t=h.temp,n=h.nomad,id=t?'T:'+JSON.stringify([t.namespace,h.host]):n?'N:'+n.slot:'H:'+h.host
+  const state=t?activity(t):n?n.status:h.status
+  const prev=mailOpen.get(id)
+  if(t&&state==='UNKNOWN'&&(!busy(t)||prev?.sev===2)||!t&&level(h)===3)continue
+  const sev=t?(state==='OFFLINE'?2:busy(t)?1:0):level(h)
+  const enabled=sev===2?(t?opts.NotifyOffline:opts.NotifyFailure):sev===1?opts.NotifyWarning:false
+  const info=t?[t.namespace,t.queue,t.type,t.identity||'ID未確認','未検出 '+t.missing+' 回',t.pressure].join(' / '):n?[n.namespace,n.job,n.group,n.task,n.server].join(' / '):''
+  let kind=''
+  if(!sev){
+   if(!prev)continue
+   mailOpen.delete(id)
+   if(opts.NotifyRecovery)kind='復旧'
+  }else{
+   if(!enabled)continue
+   if(!prev||prev.sev!==sev)kind=sev===2?(t?'連続未検出':'障害'):'警告'
+   else if(opts.ReminderMinutes>0&&now-prev.last>=opts.ReminderMinutes*60000)kind='継続'
+   else continue
+   mailOpen.set(id,{start:prev?.start??now,last:now,sev})
+  }
+  if(kind)changes.push({Host:h.host,Kind:kind,Rank:sev,Text:[state,info,reason(h),prev?'経過 '+Math.floor((now-prev.start)/1000)+' 秒':''].filter(Boolean).join('  ')})
+ }
+ return changes.sort((a,b)=>b.Rank-a.Rank)
+}
+function mailScan(){
+ const opts=window.runtimeAlerts
+ if(!opts||!live||!$('notice').hidden)return
+ const changes=mailObserve(all(),opts)
+ if(changes.length)window.chrome.webview.postMessage({runtimeMail:changes})
+}
+window.mailFocus=name=>{
+ if(!live||!cur().g.has(name)||!$('notice').hidden)return false
+ if(typeof race!=='undefined'&&race)leaveRace(name,true)
+ $('launch').hidden=true
+ if($('config').open)$('config').close()
+ if(resuming){selected=name;detail();list();focusOn(name)}else followHost(name)
+ return true
+}
+
 let bridge=false, muted=false
 window.chrome?.webview?.addEventListener('message',e=>{
  if(muted)return
@@ -1001,7 +1044,7 @@ window.chrome?.webview?.addEventListener('message',e=>{
  }
  const data=parse(e.data,true)
  if(!bridge){disconnect();bridge=true}
- ingest(data);$('waiting').hidden=true
+ ingest(data);$('waiting').hidden=true;try{mailScan()}catch(ex){console.error(ex)}
  }catch(err){$('waiting').textContent='CSV 読込失敗　'+err.message;failed='WebView2 受信失敗 '+err.message;showAlert(failed)}
 })
 async function monitor(){

@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 
 internal record Settings
 {
+    public MailOptions MailNotification {get;init;}=new();
     public int IntervalSeconds {get;init;}=5;
     public int TimeoutSeconds {get;init;}=15;
     public int Parallelism {get;init;}=8;

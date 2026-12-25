@@ -82,6 +82,7 @@ internal static class Program
                     if(!started && worker!=null){started=true;try{await Task.Run(()=>worker.StartAsync(CancellationToken.None));}catch(Exception ex){Deliver("","初期化失敗。設定を確認して再起動してください。"+ex.Message);}}
                 };
                 EventJournal.Attach(web.CoreWebView2,settings,page,bar);
+                await IncidentMail.Attach(web.CoreWebView2,settings,page,bar,form);
                 web.Source=page;
             } catch(Exception e){MessageBox.Show(e.Message);form.Close();}
         };
