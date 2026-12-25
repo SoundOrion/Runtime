@@ -1,0 +1,15 @@
+﻿Mode を Nomad にすると使用できます。初期設定は Temporal です。Nomad 用の見本は data/nomad-example.csv です。
+■ 設定
+NomadAddress が空ならプロセス環境変数 NOMAD_ADDR、未指定時は http://127.0.0.1:4646。
+Namespace が空なら NOMAD_NAMESPACE、未指定時は * 。JobFilter と ServerFilter はジョブ ID、ノード名の部分一致（大文字小文字を無視、両方あれば AND）。
+ACL を使う場合は読み取り用の NOMAD_TOKEN を起動プロセスの環境に渡してください。設定や HTML に書き込まないでください。リモートのトークン利用は HTTPS 必須。割り当て一覧、ジョブのバージョン、必要に応じ割り当て詳細を取得します。見える範囲は権限に依存します。想定件数と照合してください。
+独自 CA は NOMAD_CACERT（PEM ルート）、クライアント認証は NOMAD_CLIENT_CERT と NOMAD_CLIENT_KEY（PEM）。NOMAD_SKIP_VERIFY は使えません。
+IntervalSeconds は収集間隔 2～60 秒（初期 5）。TimeoutSeconds は収集全体 1～300 秒（初期 15）。Parallelism は並列数 1～32（初期 8）。同一アプリの収集は重複実行しません。
+BrowserFolder は WebView2 のデータ先、CsvFolder は最新 live.csv の保存先です。初期値は EXE 基準で Browser と data。絶対パスも可能です。JSON 例 "BrowserFolder": "D:/Monitor/Racer/Browser" 。書込可能な専用フォルダを使い、両アプリで同じ保存先を共有しないでください。
+API 失敗、情報不足、0件、64件超、保存エラー時は既存の live.csv を更新せず取得エラーを表示します。画面下のステータスで確認してください。個々の障害とは別です。設定・証明書の初期化失敗時は修正後に再起動します。
+live.csv は毎回上書きされます。監視履歴はメモリ内の直近1440時点です。タスクの追加・削除で構成変更を通知し履歴を再開します。想定タスク一覧との突き合わせは行いません。タスクの消滅自体を Failed にはしません。
+CSV はイベント文、実行コマンド、内部名を含むためアクセスを制限してください。表計算で開く場合は数式として解釈されないよう全列を文字列で取り込んでください。
+
+■ 外部データ連携
+片方だけ Nomad で収集し、もう一方で Mode を File、ExternalCsv を収集側 live.csv の絶対パスに設定すれば API アクセスを一本化できます。Http は HttpUrl から CSV を取得、Manual は ExternalCsv を一度だけ読み込み、Demo は内蔵再生です。ブラウザで定期取得する場合は HTML と CSV を同一オリジンの Web サーバーに配置します。
+形式は data/nomad-example.csv のヘッダー順。UTF-8。自動取得は全行共通の time（ISO 8601、Z またはオフセット付き）と一意で安定した slot を元の18列の先頭に付加した20列です。見本の時刻はデモ専用です。元のコンソール版 --format csv の18列は手動読込に対応します。データ中の二重引用符は重ねます。1～64件。時系列ファイル内では構成を揃えてください。
