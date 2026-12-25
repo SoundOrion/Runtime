@@ -1,0 +1,13 @@
+{
+  "ShowPicker": false,
+  "Mode": "Ping",
+  "ExternalCsv": "external/live.csv",
+  "HttpUrl": "http://localhost/data/live.csv",
+  "CsvFolder": "data",
+  "IntervalSeconds": 5,
+  "TimeoutMs": 1500,
+  "FailuresToDown": 3,
+  "Targets": [
+    { "Name": "LOCAL-PC", "Address": "127.0.0.1" }
+  ]
+}

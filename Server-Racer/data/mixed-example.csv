@@ -1,0 +1,9 @@
+time,host,parent,cpu,memory,queue,latency,errors,mbps,status,failures
+09:00,edge-01,,,,,0,,,up,0
+09:00,api-01,edge-01,0,60,0,20,0,12,up,0
+09:01,edge-01,,,,,,,,warn,1
+09:01,api-01,edge-01,88,65,2,50,0,30,up,0
+09:02,edge-01,,,,,,,,down,3
+09:02,api-01,edge-01,,70,0,32,0,10,up,0
+09:03,edge-01,,,,,8,,,up,0
+09:03,api-01,edge-01,40,63,0,0,0,8,up,0
