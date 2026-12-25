@@ -4,10 +4,14 @@
   "ExternalCsv": "external/live.csv",
   "HttpUrl": "http://localhost/data/live.csv",
   "CsvFolder": "data",
+  "BrowserFolder": "Browser",
   "IntervalSeconds": 5,
   "TimeoutMs": 1500,
   "FailuresToDown": 3,
   "Targets": [
-    { "Name": "LOCAL-PC", "Address": "127.0.0.1" }
+    {
+      "Name": "LOCAL-PC",
+      "Address": "127.0.0.1"
+    }
   ]
 }
