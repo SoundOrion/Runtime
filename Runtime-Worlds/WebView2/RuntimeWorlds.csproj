@@ -12,4 +12,14 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <Content Include="../output/index.html" Link="index.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../src/**/*" Link="UI/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="../Build-HTML.ps1" Link="Build-HTML.ps1" />
+    <UpToDateCheckInput Include="../src/**/*;../Build-HTML.ps1" />
+    <UpToDateCheckOutput Include="../output/index.html" />
+  </ItemGroup>
+  <Target Name="BuildRuntimeUi" BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipUiBuild)' != 'true' and '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Build-HTML.ps1&quot;" />
+  </Target>
 </Project>

@@ -1,4 +1,35 @@
-# RUNTIME WORLDS v1
+# RUNTIME WORLDS v1.1 — UIソース同梱版
+
+## UIを変更する
+
+1. ZIP を展開し、VS Code でこの README があるフォルダを開きます。
+2. src/index.html を Edge または Chrome で開きます。src 内のファイルを編集して保存し、ブラウザを再読み込みするとデモで確認できます。開発サーバーや npm は不要です。
+3. 単体配布するときは Build-HTML.bat を実行します。output/index.html に CSS と JavaScript が埋め込まれます。ここは再生成時に上書きするので編集は src 側で行います。
+4. Windows の Visual Studio で WebView2/RuntimeWorlds.csproj を開くと、UI フォルダにソースが表示されます。通常のビルド、Run.bat、Publish.bat は MSBuild から Build-HTML.ps1 を呼びます。既存の配布先の設定は退避してから発行してください。
+
+| 編集対象 | ファイル |
+|---|---|
+| ボタン、画面の並び、表示名 | src/index.html |
+| 2つのテーマ、文字サイズ、レイアウト | src/style.css |
+| 状態、色、異常判定 | src/state.js |
+| CSV・JSON 取込、前回との差分、通知 | src/data.js |
+| デモ初期値とサンプル経路 | src/fixtures.js |
+| 集計、一覧、詳細、履歴、Workflow 表示 | src/dashboard.js |
+| 共通の Canvas 描画、座標変換 | src/canvas.js |
+| 道路・車両・停止時の煙 | src/circuit.js の circuit |
+| 地形・家・住民・配置 | src/village.js の villageBase、house、person、town |
+| 操作、デモ増減、自動巡回、WebView2受信 | src/app.js |
+
+例として、VILLAGE の屋根の色は src/village.js の paints、サーキットの背景色は src/circuit.js の addColorStop で変更できます。画面の id は JavaScript が参照します。変更する場合は参照側も修正してください。JavaScript は共通のスコープを使います。ファイルを追加するときは src/index.html 末尾の script タグの並びに追加します。結合はこの順です。名前は半角英数字とハイフン、アンダースコアを使い、src 直下に配置してください。
+
+## 再生成とテスト
+
+- Windows PowerShell では .\Build-HTML.ps1 を実行できます。BAT も同じ処理を呼びます。
+- Node.js 20 以降がある場合は node build-html.cjs でも同じ単体HTMLを作れます。PowerShell を使わずに生成済みの HTML でビルドする場合は dotnet build WebView2/RuntimeWorlds.csproj -p:SkipUiBuild=true を使います。
+- 任意のテストには Node.js と @napi-rs/canvas が必要です。npm install --no-save @napi-rs/canvas の後、node check.cjs --src と node check.cjs でそれぞれ分割版と単体版を検証します。描画結果 wcir.png、wvil.png を作業フォルダに出力します。
+- 検証環境では Node.js 版で再生成しました。Windows の PowerShell 実行、.NET ビルド、実ブラウザと実サーバーでの動作は未確認です。
+
+## アプリ概要
 
 1つの画面で CIRCUIT と VILLAGE を切り替えられます。既存の RACER・CITY は独立して残せます。監視対象の変更、Pod の再起動、手動スケールの操作は行いません。
 

@@ -1,0 +1,292 @@
+/* body は CIRCUIT、body.v は VILLAGE のテーマです。 */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px system-ui,"Yu Gothic UI",sans-serif;
+  --bg: #09141d;
+  --fg: #e4f3f6;
+  --sub: #96acbb;
+  --panel: #10212c;
+  --line: #263c49;
+  --accent: #65ead1;
+  --ink: #082829;
+}
+
+body.v {
+  --bg: #e9efdf;
+  --fg: #304e40;
+  --sub: #627766;
+  --panel: #fffdf4;
+  --line: #d5dec7;
+  --accent: #48765c;
+  --ink: #fffaf0;
+}
+
+header,nav,.row,footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+header {
+  justify-content: space-between;
+  padding: 16px 2vw;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+h1 {
+  font: bold italic 22px system-ui;
+  letter-spacing: 2px;
+  margin: 0;
+}
+
+em,b,strong {
+  color: var(--accent);
+}
+
+main {
+  padding: 14px 2vw;
+  max-width: 1960px;
+  margin: auto;
+}
+
+button,select,input,.file {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+button:hover,.file:hover {
+  border-color: var(--accent);
+}
+
+button.on {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .45;
+}
+
+small,footer {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+header small {
+  letter-spacing: 1px;
+}
+
+section,aside,article {
+  background: var(--panel);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+
+article {
+  padding: 12px 18px;
+}
+
+article b {
+  display: block;
+  font: 700 26px monospace;
+  margin-top: 4px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(290px,24vw,430px);
+  gap: 14px;
+}
+
+nav {
+  justify-content: space-between;
+  padding: 12px;
+}
+
+canvas {
+  width: 100%;
+  display: block;
+  cursor: pointer;
+}
+
+aside {
+  padding: 15px;
+}
+
+h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.scroll {
+  max-height: 32vh;
+  overflow: auto;
+}
+
+#list button {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 11px 7px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+}
+
+#list button.chosen {
+  background: var(--bg);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+#list span {
+  overflow-wrap: anywhere;
+}
+
+#list b {
+  font: 12px monospace;
+}
+
+#detail {
+  padding: 12px;
+  background: var(--bg);
+  line-height: 1.7;
+  margin: 12px 0;
+  border-radius: 9px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+#log div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#log {
+  max-height: 170px;
+}
+
+#status {
+  margin-left: auto;
+}
+
+#warning {
+  padding: 10px;
+  background: #733937;
+  color: white;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+#search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+#runs {
+  max-width: 100%;
+}
+
+#path {
+  display: flex;
+  overflow: auto;
+  gap: 8px;
+  padding: 12px;
+}
+
+#path button {
+  text-align: left;
+  min-width: 155px;
+  max-width: 255px;
+  overflow-wrap: anywhere;
+}
+
+#path button small {
+  display: block;
+}
+
+footer {
+  padding: 12px 14px;
+}
+
+#demo {
+  margin-top: 12px;
+}
+
+#demo button {
+  font-size: 13px;
+}
+
+.bad {
+  color: #ed8368!important;
+}
+
+#badge {
+  font-weight: bold;
+  font-size: 12px;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  padding: 5px 10px;
+}
+
+[hidden] {
+  display: none!important;
+}
+
+@media(max-width:900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  header {
+    padding: 10px;
+  }
+
+  article {
+    padding: 9px;
+  }
+
+  h1 {
+    font-size: 18px;
+  }
+
+  #status {
+    margin: 0;
+  }
+
+}
+
