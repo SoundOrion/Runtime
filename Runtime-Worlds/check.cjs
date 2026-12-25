@@ -1,0 +1,18 @@
+const {createCanvas}=require('@napi-rs/canvas'),fs=require('fs'),vm=require('vm'),assert=require('assert')
+const html=fs.readFileSync('output/index.html','utf8'),cv=createCanvas(1200,680)
+let els=new Map(),elem=()=>({value:'',style:{},classList:{toggle(){}},append(){},replaceChildren(){}})
+for(let m of html.matchAll(/ id="([^"]+)"/g))els.set(m[1],elem())
+els.set('view',cv);els.get('kind').value='Temporal'
+let ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:elem},window:{},requestAnimationFrame(){},setInterval(){},location:{hash:''},URLSearchParams,assert,console,save:n=>fs.writeFileSync(n+'.png',cv.toBuffer('image/png')),csv:fs.readFileSync('samples/temporal.csv','utf8')})
+function go(x){vm.runInContext(x,ctx)}
+go(html.split('<script>')[1].split('</script>')[0])
+go(`assert.equal(rows.length,9);assert.equal(lastError,'');draw();save('wcir');$('vil').onclick();draw();save('wvil');simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
+go(`getData({kind:'PodList',items:[{metadata:{uid:'abc',namespace:'stage',name:'pod-x'},status:{phase:'Running',conditions:[{type:'Ready',status:'False'}]}}]});assert.equal(rows[0].state,'NotReady');getData({kind:'PodList',items:[]});assert.equal(rows.length,0)`)
+let messages=[],receive
+ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:elem},window:{chrome:{webview:{postMessage:m=>messages.push(m),addEventListener:(n,f)=>receive=f}},runtimeAlerts:{NotifyOffline:true,NotifyFailure:true,NotifyRecovery:true}},requestAnimationFrame(){},setInterval(){},location:{hash:'#view=Village&input=Kubernetes&seconds=5'},URLSearchParams,assert,console})
+go(html.split('<script>')[1].split('</script>')[0])
+let pods=[{uid:'a',group:'abc',name:'test',phase:'Running',ready:true,restarts:0}]
+function send(){receive({data:JSON.stringify({source:'Kubernetes',at:new Date().toISOString(),pods})})}
+send();pods[0].reasons=['CrashLoopBackOff'];send();send();pods[0].reasons=[];send()
+assert.deepEqual(messages.filter(m=>m.runtimeMail).map(m=>m.runtimeMail[0].Kind),['要確認','復旧'])
+receive({data:''});go("assert(lastError);assert.equal(rows.length,1)");console.log('bridge OK')

@@ -1,0 +1,61 @@
+# RUNTIME WORLDS v1
+
+1つの画面で CIRCUIT と VILLAGE を切り替えられます。既存の RACER・CITY は独立して残せます。監視対象の変更、Pod の再起動、手動スケールの操作は行いません。
+
+## まず触る
+
+output/index.html をブラウザで開きます。サーバーやビルドは不要です。表示はデモから始まります。自動増減を ON にすると、3.5秒ごとに4〜12枠の間で増減します。これはデモの演出です。対象を選択して停止・復帰を試せます。Kubernetes の負荷増加は3件の仮想Podを追加します。デモのActivity履歴は表示例で、住民・車両の状態と独立したサンプルです。
+
+「データを開く」で samples/temporal.csv または samples/pods.json を選択すると最新の1時点を表示します。過去時点の連続再生はありません。従来の14列 Temporal CSV、WebView2版の live.json、kubectl get pods -o json の PodList に対応します。PodList には環境変数などの機密情報が含まれる場合があります。ローカルのみで扱い、共有用にはサンプルを使ってください。
+
+## Windowsで実監視
+
+Windows x64、.NET 8 SDK、WebView2 Runtime を用意します。初回はNuGet復元が必要です。
+
+1. ZIPを展開し WebView2/targets.json を編集。Run.bat で起動。または Visual Studio で WebView2/RuntimeWorlds.csproj を開きます。
+2. 配布版は Publish.bat で dist に発行。dist 一式を配置し、EXE と同じ場所の targets.json を編集して再起動します。設定は再発行前に退避してください。
+3. 書き込める場所に配置します。BrowserFolder はブラウザ用、CsvFolder は監視データ用です。相対パスは EXE 基準、絶対パスも使えます。同時起動時は dist を2か所に分け、保存先も分離します。
+4. View は Circuit または Village。実行中も変更できます。Mode は Temporal（初期）、Kubernetes、File、Demo のいずれかです。IntervalSeconds は2～600秒で初期5秒です。処理が長いと間隔が延びます。
+
+### Temporal
+
+Temporal.Address、Temporal.Namespace、Temporal.TaskQueues を実環境に合わせます。TLS接続は UseTls を true にし、APIキーが必要なら TEMPORAL_API_KEY 環境変数を使用します。初回接続失敗は周期ごとに再試行。接続後は既存のClientを継続利用します。
+
+同名のキューで Workflow と Activity を監視する場合は両方を1以上にします。片方を対象外とするときの例です。
+
+```json
+"MinimumWorkers": {
+  "payment": { "Workflow": 0, "Activity": 1 }
+}
+```
+
+未指定は各1枠。上限は全体で64枠です。表示はキュー・種別ごとの監視枠で、同じ実プロセスが複数枠に現れる場合があります。MissingCount 回未検出なら OFFLINE と表示します。プロセス停止の確定ではありません。正常な縮小でも過去の枠が RetainMissingSeconds の間残り、通知対象になることがあります。最低枠は残ります。IDLE は直近の実行を確認できない待機相当です。UNKNOWN は実行情報不足など。Backlog はキュー種別ごとに重複を除いた概算で、1つでも不明なら合計は不明です。
+
+ExecutionEffects が true のとき、実行中の最大 ExecutionScanLimit 件と最近終了した最大 RecentClosedLimit 件を名前空間内で検索し、関連する実行の直近最大160イベントから経路を抜粋します。実行照会の予算は最長3秒、終了分の検索窓は最大10秒です。対象外のキューを含む同一実行の履歴が表示される場合があります。完了の取りこぼし、履歴の切り詰め、取得制限があります。全実行の監査には使えません。Worker確認には DescribeTaskQueue、履歴表示には ListWorkflowExecutions、DescribeWorkflowExecution、GetWorkflowExecutionHistoryReverse が必要です。ExecutionEffects を false にすると履歴照会を停止します。
+
+道路はキューと種別ごとに描画します。下の経路は Activity 登録順の抜粋で、同じ Workflow Task に由来するものを縦に並べます。並列実行の実証や因果関係の完全な復元は行いません。番号は各道路が経路に初めて現れる位置です。Activity を押すと対応するキューに絞り込みます。表示範囲に対象Workerがいない場合は別の現在枠が選択されることがあります。履歴の担当者名は経路欄で確認してください。車速・道路上の位置は演出です。全枠に重大な異常表示があるとき赤い遮断機が出ます。
+
+### Kubernetes
+
+samples/targets.kubernetes.json を WebView2/targets.json にコピーし KubeContext と Namespace を設定。Windows で kubectl.exe を PATH に追加し、ログイン済みのユーザーで実行してください。事前確認の例です。
+
+```powershell
+kubectl config get-contexts
+kubectl --context=my-cluster --namespace=default get pods
+```
+
+指定NamespaceのPodsのlist権限が必要です。LabelSelector で app=payments などに絞れます。定期照会方式で、追加・削除は前回との差分です。UID で識別し、Ready条件、コンテナの待機理由、再起動数を表示します。職場の名前は app.kubernetes.io/name、app、管理元の名前、standalone の順に採用します。必ずしも Deployment 名とは一致しません。HPAによる増減と手動増減、ローリング更新などの原因判別は行いません。観測間隔内に作成・削除された短命Podは対象外になる場合があります。Ready は処理実行中を意味しません。
+
+箱庭は表示対象を職場ごとにまとめ、最大3人につき1棟を描画します。12件ずつの表示なので、絞り込みやページ移動でも棟数と場所が変わります。上部の集計は取得全体です。自動巡回は6秒ごとに選択対象を変更します。
+
+### ファイル連携と通知
+
+Temporal では data/live.csv と data/live.json、Kubernetes では必要な項目を抽出した data/live.json を更新します。Mode を File、ExternalFile を外部生成の live.json または14列CSVのパスにすれば定期取得します。File は独自JSONまたはTemporal CSV専用です。90秒または周期の3倍の長い方より古いデータは受け付けません。取得失敗時は前回の表示を残します。ログとスナップショットは内部識別子を含みます。
+
+EventLogFolder に logs などを指定すると状態変化を日別JSONLに出力します。MailNotification.Enabled は既定で false です。実監視中は画面下で手動テスト送信ができます。送信先や画像に含まれる情報を確認してください。SMTP は SmtpHost、SmtpPort、From、To（配列）を設定。初期値は587 STARTTLS。認証時は Username と環境変数 RUNTIME_SMTP_PASSWORD を使用します。Graph は Provider を Graph にし TenantId、ClientId、From、To と環境変数 RUNTIME_GRAPH_SECRET を設定し、送信権限を適切に限定してください。
+
+NotifyFailure は重大なPod異常、NotifyOffline はTemporal連続未検出、NotifyWarning は Pending・NotReady・滞留など、NotifyRecovery は正常復帰。画像取得失敗時は本文のみ送信します。取得不能とPod削除そのものに対するメールはありません。継続通知は ReminderMinutes、画像保存先は ScreenshotFolder です。重複防止はプロセス内だけで、再起動や2画面別起動では重複する可能性があります。
+
+## 検証
+
+check.cjs は Node.js と @napi-rs/canvas による模擬 DOM・WebView2 テストです。アプリ実行には Node.js は不要です。Windows のビルド、実クラスタとTemporalへの接続、メール送信は未検証です。

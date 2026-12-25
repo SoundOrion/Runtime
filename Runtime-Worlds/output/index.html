@@ -1,0 +1,222 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runtime Worlds</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,"Yu Gothic UI",sans-serif;--bg:#09141d;--fg:#e4f3f6;--sub:#96acbb;--panel:#10212c;--line:#263c49;--accent:#65ead1;--ink:#082829}
+body.v{--bg:#e9efdf;--fg:#304e40;--sub:#627766;--panel:#fffdf4;--line:#d5dec7;--accent:#48765c;--ink:#fffaf0}
+header,nav,.row,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;padding:16px 2vw;border-bottom:1px solid var(--line);background:var(--panel)}h1{font:bold italic 22px system-ui;letter-spacing:2px;margin:0}em,b,strong{color:var(--accent)}main{padding:14px 2vw;max-width:1960px;margin:auto}button,select,input,.file{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:8px 12px;cursor:pointer;min-width:0}button:hover,.file:hover{border-color:var(--accent)}button.on{background:var(--accent);color:var(--ink);font-weight:bold}button:disabled{opacity:.45}small,footer{color:var(--sub);font-size:12px}header small{letter-spacing:1px}section,aside,article{background:var(--panel);border-radius:14px;border:1px solid var(--line);overflow:hidden}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}article{padding:12px 18px}article b{display:block;font:700 26px monospace;margin-top:4px}.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,24vw,430px);gap:14px}nav{justify-content:space-between;padding:12px}canvas{width:100%;display:block;cursor:pointer}aside{padding:15px}h3{margin:0 0 10px;font-size:13px;letter-spacing:1px}.scroll{max-height:32vh;overflow:auto}#list button{display:flex;gap:6px;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:11px 7px;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:13px}#list button.chosen{background:var(--bg);box-shadow:inset 3px 0 var(--accent)}#list span{overflow-wrap:anywhere}#list b{font:12px monospace}#detail{padding:12px;background:var(--bg);line-height:1.7;margin:12px 0;border-radius:9px;white-space:pre-line;overflow-wrap:anywhere;font-size:13px}#log div{padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}#log{max-height:170px}#status{margin-left:auto}#warning{padding:10px;background:#733937;color:white;border-radius:8px;margin-top:10px}#search{width:100%;margin-bottom:10px}#runs{max-width:100%}#path{display:flex;overflow:auto;gap:8px;padding:12px}#path button{text-align:left;min-width:155px;max-width:255px;overflow-wrap:anywhere}#path button small{display:block}footer{padding:12px 14px}#demo{margin-top:12px}#demo button{font-size:13px}.bad{color:#ed8368!important}#badge{font-weight:bold;font-size:12px;border:1px solid currentColor;border-radius:20px;padding:5px 10px} [hidden]{display:none!important}@media(max-width:900px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header{padding:10px}article{padding:9px}h1{font-size:18px}#status{margin:0}}
+</style><header><h1>RUNTIME <em id="name"></em></h1><div class="row"><button id="cir">サーキット</button><button id="vil">箱庭</button></div><div class="row"><span id="badge"></span><button id="full">全画面</button></div></header>
+<main><div class="row"><strong id="scope"></strong><div class="row" id="local"><select id="kind"><option>Temporal</option><option>Kubernetes</option></select><label class="file">データを開く<input id="file" type="file" accept=".csv,.json" hidden></label><button id="example">デモに戻る</button></div><small id="status"></small></div><div id="warning" hidden></div><div class="stats" id="stats"></div>
+<div class="layout"><div><section><nav><div class="row"><select id="group" aria-label="表示対象"></select><button id="prev">‹</button><small id="page"></small><button id="next">›</button></div><button id="tour">自動巡回 OFF</button></nav><canvas width="1200" height="680" id="view"></canvas><footer id="legend"></footer></section>
+<section id="history" style="margin-top:12px"><nav><strong>Workflow 実行経路</strong><select id="runs" aria-label="実行"></select></nav><div id="path"></div><footer id="explain"></footer></section>
+<div class="row" id="demo"><small>デモ操作</small><button id="add">＋ 増設</button><button id="remove">− 縮小</button><button id="fault">停止 / 復帰</button><button id="load">負荷増加</button><button id="auto">自動増減 OFF</button><button id="reset">リセット</button></div></div>
+<aside><h3 id="inspect"></h3><input id="search" placeholder="名前・キュー・状態で検索"><div id="list" class="scroll"></div><div id="detail"></div><h3>変化の履歴</h3><div id="log" class="scroll"></div></aside></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('view'),c=cv.getContext('2d'),TAU=Math.PI*2;
+const args=new URLSearchParams(location.hash.slice(1)),bridge=window.chrome?.webview,native=bridge&&args.has('input')&&args.get('input')!=='Demo',period=Number(args.get('seconds'))||5;
+let village=args.get('view')==='Village',origin=native?'監視':'デモ',kind='Temporal',rows=[],routes=[],selected='',filter='',page=0,run='',time=0,hits=[],shown=[],events=[],last=0,stamp=0,partial=false,tour=false,seq=0,namespace='',demoTick=0,old=new Map(),alerts=new Map(),lastError='',lastData='',groups=[];
+const color=s=>['Failed','CrashLoopBackOff','ImagePullBackOff','OFFLINE','Error','ErrImagePull'].includes(s)?'#ed705f':['Pending','NotReady','Late','Stale','BUSY'].includes(s)?'#e7a63d':['UNKNOWN','Terminating','Succeeded'].includes(s)?'#8f9ea8':village?'#38834e':'#54e2bf';
+const critical=a=>color(a.state)==='#ed705f',warn=a=>critical(a)||color(a.state)==='#e7a63d'||a.pressure==='High'||a.pressure==='Critical';
+const el=(n,t)=>{let x=document.createElement(n);x.textContent=t;return x},clock=()=>new Date().toLocaleTimeString('ja-JP');
+function note(msg){events.unshift(clock()+'  '+msg);events.length=Math.min(events.length,64);$('log').replaceChildren(...events.map(x=>el('div',x)))}
+function error(msg){if(msg!==lastError&&msg)note(msg);lastError=msg;$('warning').hidden=!msg;$('warning').textContent=msg}
+function csvLine(s){let a=[],q=false,v='';for(let i=0;i<s.length;i++){let x=s[i];if(x==='"'){if(q&&s[i+1]==='"'){v+='"';i++}else q=!q}else if(x===','&&!q){a.push(v);v=''}else v+=x}if(q)throw Error('CSV の引用符');return [...a,v]}
+function parse(raw){
+ let d=typeof raw==='string'?(raw.trim().startsWith('{')?JSON.parse(raw):{source:'Temporal',csv:raw,partial:true}):raw;
+ if(d.kind==='PodList'&&Array.isArray(d.items)&&!native){
+ const ns=[...new Set(d.items.map(p=>p.metadata.namespace))];
+ d={source:'Kubernetes',at:new Date().toISOString(),ns:ns.join(', '),context:'PodList 読込時点',pods:d.items.map(p=>{
+ let m=p.metadata,s=p.status||{},all=[...s.containerStatuses||[],...s.initContainerStatuses||[]];
+ return {uid:m.uid,name:m.name,group:(ns.length>1?m.namespace+' / ':'')+(m.labels?.['app.kubernetes.io/name']||m.labels?.app||m.ownerReferences?.find(x=>x.controller)?.name||'standalone'),phase:s.phase,terminating:!!m.deletionTimestamp,node:p.spec?.nodeName,ready:s.conditions?.some(x=>x.type==='Ready'&&x.status==='True')||false,restarts:all.reduce((n,x)=>n+(x.restartCount||0),0),reasons:all.map(x=>x.state?.waiting?.reason).filter(Boolean)}
+ })}}
+ if(d.source==='Temporal'){
+ let lines=d.csv.trim().split(/\r?\n/),header=lines.shift().split(',');if(header.join(',')!=='time,namespace,queue,type,slot,identity,lastAccess,rate,backlog,minimum,missing,state,pressure,execution'||!lines.length)throw Error('Temporal CSV の形式');
+ let records=lines.map(l=>{let fields=csvLine(l);if(fields.length!==14)throw Error('列数');return Object.fromEntries(header.map((k,i)=>[k,fields[i]]))});
+ let at=records.at(-1).time;let items=records.filter(x=>x.time===at).map(x=>{
+ let group=x.queue+' / '+x.type,id=JSON.stringify([x.namespace,x.queue,x.type,x.slot]),state=x.state==='Lost'?'OFFLINE':x.state==='Missing'?'UNKNOWN':x.state!=='Running'?(['Stale','Late'].includes(x.state)?x.state:'UNKNOWN'):x.execution==='Active'?'RUNNING':['Partial','Off'].includes(x.execution)?'UNKNOWN':'IDLE';
+ return {id,name:x.identity||x.type[0]+x.slot+' 未検出',group,state,pressure:x.pressure,wait:x.backlog===''?null:+x.backlog,extra:'枠 '+x.type[0]+x.slot+'　未検出 '+x.missing+' 回\n最終 Poll '+(x.lastAccess||'不明')+'\n実行確認 '+x.execution+'　滞留 '+x.pressure}
+ });return {items,kind:d.source,at,ns:records.at(-1).namespace,routes:d.routes||[],partial:d.partial??true}}
+ if(d.source!=='Kubernetes'||!Array.isArray(d.pods))throw Error('データ形式');
+ return {kind:d.source,ns:[d.context,d.ns].filter(Boolean).join(' / '),at:d.at,routes:[],items:d.pods.map(p=>{
+ let state=p.terminating?'Terminating':['Failed','Succeeded'].includes(p.phase)?p.phase:p.reasons?.find(r=>['CrashLoopBackOff','ImagePullBackOff','ErrImagePull','Error'].includes(r))||(p.phase==='Running'?(p.ready?'Ready':'NotReady'):p.phase==='Pending'?'Pending':'UNKNOWN');
+ return {id:p.uid,name:p.name,group:p.group,state,restarts:p.restarts,extra:'Node '+(p.node||'未配置')+'　再起動 '+p.restarts+' 回\n'+p.phase+' / Ready '+p.ready+'\n'+(p.reasons||[]).join(' ')+'\nUID '+p.uid}
+ })}}
+function accept(d){
+ let t=Date.parse(d.at);if(!Number.isFinite(t)||d.items.some(x=>!x.id||!x.group||!x.name)||new Set(d.items.map(x=>x.id)).size!==d.items.length||!Array.isArray(d.routes)||d.routes.some(r=>!Array.isArray(r.steps)))throw Error('識別子・日時・経路を確認してください');
+ if(native&&(Date.now()-t>Math.max(period*3000,90000)||t>Date.now()+60000||t<stamp))throw Error('更新時刻が範囲外');
+ let messages=[],mail=[],opts=window.runtimeAlerts,now=Date.now();
+ if(kind!==d.kind||namespace!==d.ns){stamp=0;old.clear();alerts.clear();filter='';page=0;selected=''}
+ kind=d.kind;namespace=d.ns;rows=d.items;routes=d.routes;partial=d.partial;stamp=t;last=now;error('');
+ let current=new Map(rows.map(x=>[x.id,x]));
+ for(let a of rows){let prev=old.get(a.id);if(!prev&&old.size&&origin!=='ファイル表示')messages.push(a.name+' が参加');else if(prev&&(prev.state!==a.state||prev.name!==a.name||prev.restarts!==a.restarts))messages.push(a.name+'　'+prev.state+' → '+a.state+(a.restarts!==prev.restarts?' 再起動 '+a.restarts+' 回':''));
+ if(native&&opts){
+ let before=alerts.get(a.id),bad=critical(a),notify=bad?(a.state==='OFFLINE'?opts.NotifyOffline:opts.NotifyFailure):warn(a)&&opts.NotifyWarning;
+ let type='';
+ if(notify&&(!before||before.bad!==bad||opts.ReminderMinutes>0&&now-before.at>=opts.ReminderMinutes*60000)){
+ type=before&&before.bad===bad?'継続':bad?'要確認':'警告';alerts.set(a.id,{bad,at:now,start:before?.start??now})}
+ else if(before&&!warn(a)&&['Ready','IDLE','RUNNING'].includes(a.state)){alerts.delete(a.id);if(opts.NotifyRecovery)type='復旧'}
+ if(type)mail.push({Host:a.id,Kind:type,Text:[a.name,a.group,a.state,a.extra,before?'経過 '+Math.floor((now-before.start)/1000)+' 秒':''].join(' / ')})
+ }}
+ for(let [id,a] of old)if(!current.has(id)){messages.push(a.name+' が退出');alerts.delete(id)}
+ old=current;messages.slice(-64).forEach(note);if(!events.length)note('観測開始　'+rows.length+' 件');
+ if(native&&messages.length)bridge.postMessage({monitorEvents:messages.map(message=>({source:'監視',at:d.at,message}))});
+ render();
+ if(mail.length)for(let i=0;i<mail.length;i+=64)bridge.postMessage({runtimeMail:mail.slice(i,i+64)})
+}
+function getData(raw){try{if(!raw)throw Error('データ取得失敗');accept(parse(raw))}catch(e){error(e.message+'　前回表示を保持')}}
+function demoData(){
+ let kube=$('kind').value==='Kubernetes',at=new Date().toISOString(),names=['order','payment','report'];
+ if(kube)return {source:'Kubernetes',context:'demo',ns:'default',at,pods:Array.from({length:9},(_,i)=>({uid:'uid-'+i,name:names[i%3]+'-'+(100+i),group:names[i%3],node:'node-'+i%2,phase:'Running',ready:true,restarts:0,reasons:[]}))};
+ return {source:'Temporal',at,csv:'time,namespace,queue,type,slot,identity,lastAccess,rate,backlog,minimum,missing,state,pressure,execution\n'+Array.from({length:9},(_,i)=>[at,'default',names[i%3],i<3?'Workflow':'Activity',i<6?1:2,'worker-'+(11+i),at,0,i===4||i===7?12:0,1,0,'Running','Normal',i%2?'Active':'None'].join(',')).join('\n'),routes:[{id:'order-2048',run:'demo-A',state:'Running',queue:'order',steps:['注文確認','決済','帳票発行'].map((name,i)=>({eid:5+i*6,batch:i===0?4:10,name,queue:names[i],worker:'worker-'+(14+i),state:i<2?'ActivityTaskCompleted':'Started'}))}]}
+}
+function reset(){origin='デモ';events=[];old.clear();filter='';selected='';seq=0;page=0;getData(demoData())}
+function pick(id){selected=id;tour=false;render()}
+function focusItem(id){if(!rows.some(a=>a.id===id))return false;filter='';$('search').value='';page=Math.floor(rows.findIndex(x=>x.id===id)/12);pick(id);return true}
+window.mailFocus=id=>!lastError&&focusItem(id);
+function render(){
+ let k=kind==='Kubernetes';document.body.classList.toggle('v',village);$('name').textContent=village?'VILLAGE':'CIRCUIT';$('cir').classList.toggle('on',!village);$('vil').classList.toggle('on',village);$('badge').textContent=origin;$('local').hidden=!!native;$('demo').hidden=origin!=='デモ';$('kind').value=kind;
+ $('scope').textContent=kind+'　/　'+namespace;$('status').textContent=stamp?'観測 '+new Date(stamp).toLocaleString('ja-JP'):'取得待ち';
+ groups=[...new Set(rows.map(x=>x.group))];if(!groups.includes(filter))filter='';
+ let waits=groups.map(g=>rows.find(x=>x.group===g).wait);
+ let stats=[[k?'Pod 数':'監視枠',rows.length],[k?'Ready':'処理中',rows.filter(a=>a.state===(k?'Ready':'RUNNING')).length],[k?'再起動 合計':'Backlog 概算',k?rows.reduce((s,a)=>s+a.restarts,0):waits.some(x=>x==null)?'不明':waits.reduce((a,b)=>a+b,0)],['要確認 / 不明',rows.filter(warn).length+' / '+rows.filter(a=>a.state==='UNKNOWN').length]];
+ $('stats').replaceChildren(...stats.map(([label,v])=>{let e=el('article','');e.append(el('small',label),el('b',stamp?v:'—'));return e}));
+ $('group').replaceChildren(...['',...groups].map(x=>{let o=el('option',x||'すべての職場');o.value=x;return o}));$('group').value=filter;
+ let term=$('search').value.trim().toLowerCase(),matches=rows.filter(a=>(!filter||filter===a.group)&&[a.name,a.group,a.state,a.id].join(' ').toLowerCase().includes(term));
+ let pages=Math.max(1,Math.ceil(matches.length/12));page=Math.max(0,Math.min(page,pages-1));shown=matches.slice(page*12,page*12+12);if(!shown.some(a=>a.id===selected))selected=shown[0]?.id||'';
+ $('page').textContent=(page+1)+' / '+pages;$('prev').disabled=!page;$('next').disabled=page===pages-1;$('tour').textContent='自動巡回 '+(tour?'ON':'OFF');
+ $('inspect').textContent=(k?'POD':'WORKER')+'　/　'+matches.length+' 件';let sc=$('list').scrollTop;
+ $('list').replaceChildren(...shown.map(a=>{let b=el('button','');b.className=selected===a.id?'chosen':'';let t=el('span','#'+(shown.indexOf(a)+1)+'  '+a.name),v=el('b',a.state);v.style.color=color(a.state);t.append(document.createElement('br'),el('small',a.group));b.append(t,v);b.onclick=()=>pick(a.id);return b}));$('list').scrollTop=sc;
+ let a=shown.find(x=>x.id===selected);$('detail').textContent=a?[a.name,a.group,a.state,a.extra].join('\n'):'表示対象なし';
+ $('legend').textContent=(village?'1人 = 1枠 / 1 Pod　屋根の下が職場':'1台 = 1枠 / 1 Pod　走行は状態の演出')+'　｜　緑 稼働　黄 注意　赤 要確認　灰 未確認・終了';
+ $('history').hidden=k;
+ if(!k){
+ if(!routes.some(r=>r.run===run))run=routes[0]?.run||'';
+ $('runs').replaceChildren(...routes.map(r=>{let o=el('option',r.id+' · '+r.state+' / '+r.run);o.value=r.run;return o}));$('runs').value=run;
+ let r=routes.find(r=>r.run===run);$('path').replaceChildren();
+ let batch=null,stack=null,index=0;
+ if(r)for(let step of [{name:r.truncated?'Workflow（抜粋）':'開始',queue:r.queue,state:'Workflow'},...r.steps,{name:r.state==='Completed'?'ゴール':'現在の状態',state:r.state}]){
+ if(!stack||!step.batch||step.batch!==batch){
+ if(stack){let arrow=el('strong','→');arrow.style.alignSelf='center';$('path').append(arrow)}
+ stack=el('div','');stack.style.display='grid';stack.style.gap='5px';$('path').append(stack);batch=step.batch}
+ let button=el('button',(++index)+'  '+(step.name||'Activity'));button.style.borderLeft='4px solid '+(step.state?.includes('Completed')?'#46bf9d':step.state?.includes('Failed')?'#ed705f':'#dfa646');button.append(el('small',[step.queue,step.state,step.worker,step.at?new Date(step.at).toLocaleTimeString('ja-JP'):''].filter(Boolean).join(' · ')));let g=step.queue+' / '+(step.state==='Workflow'?'Workflow':'Activity');button.disabled=!groups.includes(g);button.onclick=()=>{filter=g;page=0;selected=rows.find(x=>x.group===g&&x.name===step.worker)?.id||'';$('search').value='';render()};stack.append(button)}
+ $('explain').textContent=(partial?'取得範囲は限定的です。 ':'')+(r?(r.truncated?'直近の履歴のみ。 ':'')+'登録順で表示。同じ Workflow Task で登録した処理は縦に並びます。番号は道路の初出順。クリックで絞り込み。':'対象履歴なし / 未取得')
+ }
+ $('fault').disabled=$('remove').disabled=!a;draw()
+}
+function fill(points,col){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill()}
+function iso(x,y,z=0){return [600+(x-y)*44,88+(x+y)*25-z]}
+function ground(x,y,w,d,col){fill([iso(x,y),iso(x+w,y),iso(x+w,y+d),iso(x,y+d)],col)}
+function oval(x,y,rx,ry,col){c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fillStyle=col;c.fill()}
+function txt(s,x,y,size=13,col='#35533d',align='center'){c.font='700 '+size+'px system-ui,sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=col;c.fillText(s,x,y)}
+function line(a,b,color,w=2){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()}
+function path(x,y,u,v,w=1){let a=iso(x,y),b=iso(u,v);line(a,b,'#819b6477',w*40+5);line(a,b,'#dfcba1',w*40);line(a,b,'#e9d9b7',w*33)}
+function cuboid(x,y,w,d,h,col,side,front){fill([iso(x+w,y),iso(x+w,y+d),iso(x+w,y+d,h),iso(x+w,y,h)],side);fill([iso(x,y+d),iso(x+w,y+d),iso(x+w,y+d,h),iso(x,y+d,h)],front);fill([iso(x,y,h),iso(x+w,y,h),iso(x+w,y+d,h),iso(x,y+d,h)],col)}
+function tree(x,y,i){let [a,b]=iso(x,y);oval(a+13,b+5,32,12,'#466b4133');line([a,b],[a,b-64],'#947151',9);oval(a,b-54,26,29,'#6d9456');oval(a-14,b-47,23,22,'#8ab16a');oval(a+14,b-50,22,24,'#83a861');oval(a,b-72,21,21,'#9fbd77');if(i%3===0)for(let j=0;j<4;j++)oval(a-15+j*11,b-53+(j%2)*13,3.9,4.3,'#ec9e67')}
+function label(s,x,y,active=true){c.font='bold 13px system-ui';let w=c.measureText(s).width+22;c.fillStyle='#fffff1ed';c.beginPath();c.roundRect(x-w/2,y-12,w,24,10);c.fill();txt(s,x,y,13,active?'#506749':'#aa6659')}
+function house(zone,i){let {x,y,color}=zone,w=1.52,d=1.3,h=62;let [ax,ay]=iso(x+.75,y+.7);oval(ax+12,ay+13,78,28,'#41643c2b');ground(x-.35,y-.3,2.3,2.05,'#cad9a7');cuboid(x,y,w,d,h,'#fff7e3','#dfcfb2','#f4e8ca');let over=.13,ridge=96;
+ fill([iso(x-over,y-over,h),iso(x+w/2,y-over,ridge),iso(x+w/2,y+d+over,ridge),iso(x-over,y+d+over,h)],color);
+ fill([iso(x+w/2,y-over,ridge),iso(x+w+over,y-over,h),iso(x+w+over,y+d+over,h),iso(x+w/2,y+d+over,ridge)],color);
+ fill([iso(x-over,y+d+over,h),iso(x+w/2,y+d+over,ridge),iso(x+w+over,y+d+over,h)],'#ddbd9b');
+ for(let j=0;j<6;j++){let t=j/6;line(iso(x+w/2,y+t*d,ridge+1),iso(x+w+over,y+t*d,h+1),'#ffffff35',2)}
+ let face=(u,z)=>iso(x+u,y+d+.02,z);
+ fill([face(.62,0),face(1.0,0),face(1.0,32),face(.62,32)],'#896b50');
+ for(let u of [.16,1.1]){fill([face(u,20),face(u+.25,20),face(u+.25,42),face(u,42)],'#8fb7ae');line(face(u+.12,20),face(u+.12,42),'#fff4da',2);line(face(u,31),face(u+.25,31),'#fff4da',2)}
+ let bad=zone.bad;label(zone.name+(bad?'  !':''),ax,ay-120,!bad);
+}
+
+function person(a,x,y,selectedFlag){let [u,v]=iso(x,y);let offline=warn(a)||a.state==='UNKNOWN'||a.state==='Succeeded'||a.state==='Terminating',working=a.state==='RUNNING',step=offline?0:Math.sin(time*6+a.phase)*3;oval(u,v+1,17,7,'#3f5c3433');if(selectedFlag){c.strokeStyle='#ffefaa';c.lineWidth=3;c.beginPath();c.ellipse(u,v,22,10,0,0,TAU);c.stroke()}
+ oval(u-5,v-4,5,7,'#614c43');oval(u+5,v-4,5,7,'#614c43');oval(u,v-16+step,12,15,a.color);oval(u-11,v-13+step,5,7,'#f3d3a4');oval(u+11,v-13+step,5,7,'#f3d3a4');oval(u,v-35+step,13,15,'#e9c49a');oval(u-12,v-36+step,5,6,'#e9c49a');oval(u+12,v-36+step,5,6,'#e9c49a');oval(u,v-42+step,14,8,'#785c47');oval(u-4,v-34+step,1.6,2,'#493d36');oval(u+4,v-34+step,1.6,2,'#493d36');oval(u-7,v-30+step,2.5,1.5,'#d99f91');oval(u+7,v-30+step,2.5,1.5,'#d99f91');if(working){c.fillStyle='#c49559';c.fillRect(u+8,v-22+step,14,12);c.strokeStyle='#eed7a9';c.strokeRect(u+8,v-22+step,14,12)}
+ let co=a.state==='UNKNOWN'?'#96a4b3':offline?'#cc765e':working?'#e8b94f':a.state==='Pending'?'#e8b94f':a.state==='UNKNOWN'?'#96a4b3':'#69af66';oval(u,v-57+step,7,7,'#fffdf1');oval(u,v-57+step,4.5,4.5,co);if(offline)txt(a.state==='UNKNOWN'?'?':'!',u,v-57+step,9,'#fff');
+ if(selectedFlag||offline)label(a.tag,u,v+15,!offline);hits.push({id:a.id,x:u,y:v-25})
+}
+function villageBase(){let g=c.createLinearGradient(0,0,0,680);g.addColorStop(0,'#d9ead1');g.addColorStop(1,'#b5cc97');c.fillStyle=g;c.fillRect(0,0,1200,680);ground(-1,-1,14,14,'#738c58');ground(-1,-1,13.8,13.8,'#92b672');for(let i=0;i<13;i++)for(let j=0;j<13;j++){ground(i-1,j-1,.99,.99,(i+j)%2?'#aacf8a':'#a4c983');if((i*11+j*7)%8===0){let [x,y]=iso(i-.55,j-.55);for(let k=0;k<4;k++)oval(x+k*5,y+Math.sin(k)*4,2,2,'#fff3ba')}}
+ // winding village paths and central square
+ path(.5,6.3,11.8,6.3,1.2);path(4.5,1,4.5,10.6,.9);path(9.8,1.2,9.8,10.6,.85);ground(4.6,5.5,2.4,2.2,'#dfcda6');let [fx,fy]=iso(5.8,6.5);oval(fx,fy,47,25,'#b29b7e');oval(fx,fy-6,42,22,'#e9ddd0');oval(fx,fy-7,34,17,'#82bbbe');oval(fx,fy-8,28,14,'#a4d6d1');line([fx,fy-9],[fx,fy-34+3*Math.sin(time*3)],'#edfafe',4);oval(fx,fy-34+3*Math.sin(time*3),3,4,'#fff');
+ // stream at the edge and clusters of trees
+ for(let i=0;i<11;i++)ground(i+.4,11.0,1.02,1.5,'#93c5c6');for(let i=0;i<12;i++){let [x,y]=iso(i+.65,11.7);line([x-12,y],[x+8,y-3],'#d2e9df',2)}
+}
+const paints=['#db805e','#599d93','#d6ac63','#8f88b8','#568bb0','#bc7581'];
+function subset(){return [...new Set(shown.map(x=>x.group))].map(name=>({name,items:shown.filter(x=>x.group===name)}))}
+function town(){
+ c.fillStyle='#cde1ba';c.fillRect(0,0,1200,680);
+ c.save();c.translate(36,0);c.scale(.94,.94);villageBase();let objects=[],lots=[];
+ for(let g of subset())for(let i=0;i<g.items.length;i+=3)lots.push({name:g.name,items:g.items.slice(i,i+3)});
+ let sites=[[2,2],[7.6,2],[7.5,7.6],[2,7.6]];
+ if(lots.length>4)sites=Array.from({length:12},(_,i)=>[.25+(i%4)*3,1+Math.floor(i/4)*3.75]);
+ lots.forEach(({name,items},i)=>{
+ let [x,y]=sites[i],color=paints[groups.indexOf(name)%6],short=name.length>19?name.slice(0,17)+'…':name;
+ objects.push({depth:x+y+1.45,run:()=>house({x,y,color,name:short,bad:items.some(warn)},i)});
+ items.forEach((a,j)=>{
+ let n=shown.indexOf(a),p=time*(a.state==='RUNNING'?1.8:.53)+n*2.1,r=warn(a)||['UNKNOWN','Succeeded','Terminating'].includes(a.state)?0:.36;
+ let xx=x+.15+j*.79+r*Math.cos(p),yy=y+1.95+r*Math.sin(p);
+ objects.push({depth:xx+yy,run:()=>person({...a,color,tag:'#'+(n+1),phase:n},xx,yy,a.id===selected)})
+ })});
+ for(let [x,y] of [[.3,4.8],[4,10.3],[6.7,.1],[11.7,7.1],[1,9.3],[9,10.6]])objects.push({depth:x+y,run:()=>tree(x,y,3)});
+ objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.run());c.restore();hits.forEach(h=>{h.x=h.x*.94+36;h.y*=.94})
+}
+function rect(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function circuit(){
+ let g=c.createLinearGradient(0,0,1200,680);g.addColorStop(0,'#0b2631');g.addColorStop(1,'#07131c');c.fillStyle=g;c.fillRect(0,0,1200,680);
+ for(let x=10;x<1200;x+=30)for(let y=10;y<680;y+=30)rect(x,y,2,2,1,'#a9ecf019');
+ let lanes=subset(),h=Math.min(175,610/Math.max(1,lanes.length)),top=(680-h*lanes.length)/2;
+ lanes.forEach(({name,items},i)=>{
+ let y=top+h*(i+.5),q=items[0],bad=items.every(critical),tone=bad?'#ef7d6e':'#74b9c4',w=Math.min(83,h*.74);
+ let road=x=>y+Math.sin((x-284)/830*TAU)*w*.23;
+ for(let [size,col] of [[w+6,'#09151d'],[w+3,tone],[w,'#233a48'],[2,'#98b7c1']]){
+ c.beginPath();for(let x=284;x<=1114;x+=5)c.lineTo(x,road(x));c.lineWidth=size;c.strokeStyle=col;c.setLineDash(size===2?[17,14]:[]);c.stroke();c.setLineDash([])}
+ txt(name.length>23?name.slice(0,21)+'…':name,22,y-9,16,'#ebf5f8','left');
+ txt(kind==='Temporal'?'待ち '+(q.wait??'未取得')+'　枠 '+items.length:'Pod '+items.length+'　Ready '+items.filter(x=>x.state==='Ready').length,22,y+12,14,(q.wait>0?'#ffc16c':'#8db8bf'),'left');
+ if(q.wait>0)for(let j=0;j<Math.min(q.wait,15);j++)rect(270+j*12,y-w*.5-6,8,8,2,'#ffd379');
+ for(let k=0;k<4;k++)for(let l=0;l<2;l++)rect(1105+l*8,y-16+k*8,8,8,0,(k+l)%2?'#102333':'#c9e1e4');
+ let activeRun=routes.find(r=>r.run===run);
+ if(activeRun){
+ let steps=[activeRun.queue+' / Workflow',...activeRun.steps.map(s=>s.queue+' / Activity')];
+ let n=steps.indexOf(name);if(n!==-1){
+ oval(1155,y,16,16,'#e2ed8e');txt(n+1,1155,y,13,'#1d3f3b');
+ if(n>0&&!(n>1&&activeRun.steps[n-1]?.batch&&activeRun.steps[n-1].batch===activeRun.steps[n-2]?.batch)){let before=lanes.findIndex(l=>l.name===steps[n-1]);if(before>=0&&before!==i){c.beginPath();c.moveTo(1172,top+h*(before+.5));c.lineTo(1183,top+h*(before+.5));c.lineTo(1183,y);c.lineTo(1172,y);c.strokeStyle='#e2ed8e';c.lineWidth=2;c.stroke()}}
+ }}
+ if(bad){rect(288,y-w*.48,9,w*.96,1,'#ff756e');for(let j=0;j<w-7;j+=12)rect(288,y-w*.48+j,9,5,0,'#ffeedd')}
+ items.forEach((a,j)=>{
+ const n=shown.indexOf(a),moving=['RUNNING','Ready'].includes(a.state),span=780/items.length;
+ let x=315+span*(j+.5)+(moving?Math.sin(time*1.4+n)*Math.min(115,span*.32):0),z=road(x);
+ let co=color(a.state);if(a.id===selected){c.shadowColor='#80ffeb';c.shadowBlur=16;rect(x-30,z-16,60,32,10,'#acfff0');c.shadowBlur=0}
+ if(moving)for(let b=0;b<3;b++)rect(x-27-b*8,z-5+b*4,6+b*3,2,1,'#7af6de');
+ rect(x-26,z-13,52,26,8,'#091820');rect(x-24,z-11,48,22,6,co);rect(x-8,z-9,19,18,4,'#123042');rect(x+16,z-8,4,5,1,'white');rect(x+16,z+4,4,5,1,'white');rect(x-24,z-12,4,24,1,'#dce4dc');txt(String(n+1),x+1,z,11,'white');
+ if(h>90)txt(a.name.slice(0,Math.min(23,Math.floor(span/8))),x,z+30,13,'#f0f6f7');
+ if(critical(a))for(let b=0;b<5;b++){let t=(time*.7+b*.2)%1;oval(x-20-t*16,z-t*32,5+t*8,5+t*7,'rgba(0,0,0,'+(.8-t*.7)+')')}
+ hits.push({id:a.id,x,y:z})
+ })
+ })
+}
+function draw(){hits=[];if(village)town();else circuit();if(!shown.length)txt(stamp?'表示対象なし':'データ取得待ち',600,340,23,village?'#123322':'#deedf1')}
+cv.onclick=e=>{let b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*1200/b.width,y=(e.clientY-b.top)*680/b.height;let h=hits.slice().reverse().find(a=>Math.hypot(a.x-x,a.y-y)<31);if(h)pick(h.id)};
+$('cir').onclick=()=>{village=false;render()};$('vil').onclick=()=>{village=true;render()};
+$('group').onchange=e=>{filter=e.target.value;page=0;render()};$('search').oninput=()=>{page=0;render()};
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};$('tour').onclick=()=>{tour=!tour;render()};
+$('runs').onchange=e=>{run=e.target.value;render()};$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=parse(await f.text());origin='ファイル表示';accept(d)}catch(ex){error(ex.message)}e.target.value=''};
+$('kind').onchange=$('reset').onclick=$('example').onclick=reset;
+function simulate(op){
+ if(origin!=='デモ')return;
+ let items=rows.map(x=>({...x})),a=items.find(x=>x.id===selected),k=kind==='Kubernetes';
+ if(op==='add'){let id='extra-'+(++seq);items.push({id,name:id,state:k?'Pending':'IDLE',group:a?.group||groups[0]||'default',extra:'増設デモ',restarts:0,wait:a?.wait??0})}
+ if(op==='remove')items=items.filter(x=>x!==a);
+ if(op==='fault'&&a){a.state=critical(a)?(k?'Ready':'IDLE'):(k?'CrashLoopBackOff':'OFFLINE');if(k&&critical(a)){a.restarts++;a.extra='デモ / 再起動 '+a.restarts+' 回'}else a.extra='デモ / '+a.state}
+ if(op==='load'&&k)for(let i=0;i<3;i++){let id='pod-'+(++seq);items.push({id,name:id,state:'Pending',group:a?.group||'default',extra:'増設準備',restarts:0})}
+ for(let b of items){
+ if(op==='tick'&&b.state==='Pending'){b.state='Ready';b.extra='準備完了'}
+ if(!k&&!critical(b)){b.extra='デモ / '+b.group;if(op==='load'){b.wait=60;b.state='RUNNING'}if(op==='tick'){b.wait=Math.max(0,b.wait-4);b.state=Math.random()>.55?'RUNNING':'IDLE'}}
+ }
+ if(!k&&op==='tick'&&routes[0]){let r=routes[0],i=(++demoTick)%5;r.state=i===4?'Completed':'Running';r.steps.forEach((x,n)=>x.state=i>n?'ActivityTaskCompleted':i===n?'Started':'Scheduled')}
+ accept({items,kind,ns:namespace,routes,at:new Date().toISOString()})
+}
+for(let op of ['add','remove','fault','load'])$(op).onclick=()=>simulate(op);
+let auto=false,up=true;
+$('auto').onclick=()=>{auto=!auto;$('auto').textContent=auto?'自動増減 ON':'自動増減 OFF';$('auto').classList.toggle('on',auto)};
+setInterval(()=>{if(auto&&origin==='デモ'){if(rows.length>=12)up=false;if(rows.length<=4)up=true;if(!up){filter='';$('search').value='';selected=rows.at(-1).id}simulate(up?'add':'remove')}},3500);
+let prevTime=0;
+function animate(now){if(now-prevTime>=32){time=now/1000;prevTime=now;draw()}requestAnimationFrame(animate)}
+if(native){render();bridge.addEventListener('message',e=>getData(e.data))}else reset();
+setInterval(()=>simulate('tick'),4500);
+setInterval(()=>{if(native&&Date.now()-last>Math.max(period*3000,90000)&&last&&!lastError)error('データ更新停止　前回表示を保持')},2000);
+setInterval(()=>{if(tour&&shown.length){let i=shown.findIndex(x=>x.id===selected)+1;if(i>=shown.length){page=$('next').disabled?0:page+1;selected=''}else selected=shown[i].id;render()}},6000);
+requestAnimationFrame(animate)
+</script></html>
