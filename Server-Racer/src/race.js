@@ -43,7 +43,7 @@ function watchRace(){
 }
 function leaveRace(host,incident=false){
  if(!race)return
- race=null;healthySince=null;document.body.classList.remove('racing')
+ wire.raceNews(null);race=null;healthySince=null;document.body.classList.remove('racing')
  if(ambient){ambient.ctx.close();ambient=null}
  $('soundRace').textContent='音声 OFF'
  stopTour();switchTo(0)
@@ -122,6 +122,7 @@ function raceFrame(dt){
  }
  let replay=!!r.finish,frame=replay?r.history.find(x=>x.time>=r.finish-3+(r.time-r.finish)/2)||r.history.at(-1):r
  let sorted=frame.cars.slice().sort((a,b)=>b.d-a.d)
+ wire.raceNews(r,sorted[0])
  let cam=replay?1:cameraChoice>=0?cameraChoice:[0,2,0,1][floor(frame.time/9)%4]
  let v=replay?sorted[0]:cam===1?sorted[floor(sorted.length/2)]:frame.cars.at(-1)
  let old=[mode,road,scene,turn]

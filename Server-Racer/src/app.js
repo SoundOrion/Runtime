@@ -147,7 +147,161 @@ function list(){
  if(!shown.length)$('items').innerHTML='<p style="padding:18px 0">'+(q?'一致するホストがありません':tab===2?'表示中の期間に状態の変化はありません':!$('notice').hidden?'データの更新状況を確認してください':'警告・障害はありません')+'</p>'
  $('items').onclick=e=>{let b=e.target.closest('button');if(!b)return;let o=shown[b.dataset.id];if(o.time&&!live)seek(o.n);choose(o.h.host)}
 }
+
+// PIT RADIO — monitoring events are factual; race broadcasts are simulation.
+const wire=(()=>{
+ const entries=[],types=['状況','警告','障害','整備','復旧','取得異常','レース'],colors=['#82cdff','#ffbf5b','#ff7282','#ccbaff','#5eefd1','#ff8895','#dcfa55']
+ const priority=[0,3,4,1,2,5,0],storeKey='racer.wire'
+ let prior=null,issue='',paused=false,session=0,active=null,heat=null,latest=null,queue=[],until=0
+ const el=$('wire'),dlg=$('wireLog'),tone=$('wireTone'),on=$('wireOn')
+ try{const p=JSON.parse(localStorage.getItem(storeKey));if(p){on.checked=p.on!==false;tone.value=p.tone==='plain'?'plain':'show'}}catch{}
+ function msg(e){return tone.value==='plain'?e.fact:e.story}
+ function make(severity,event,target,fact,story,time,src){
+  return {severity,event,target,fact,story:story||fact,sampleTime:time||null,source:src||(live?'監視':source==='デモ再生'?'デモ':'再生'),origin:live?kindName||'HTTP CSV':source}
+ }
+ function stampEntry(e,now=new Date()){
+  e.recordedAt=now.toISOString();e.session=session
+  e.clock=e.sampleTime?short(e.sampleTime):now.toLocaleTimeString('ja-JP')
+  e.label=types[e.severity]
+  return e
+ }
+ function paintEntry(e){
+  if(!e)return
+  active=e
+  el.style.setProperty('--air',colors[e.severity])
+  $('wireType').textContent=e.source+' / '+types[e.severity]
+  $('wireTime').textContent=e.clock
+  $('wireText').textContent=msg(e)
+  $('wireOpen').title=msg(e)+'　｜　履歴と設定'
+  if(on.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('wireText').animate?.([{opacity:.2,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:240})
+  until=Date.now()+3700
+ }
+ function options(){
+  document.body.classList.toggle('quietAir',!on.checked)
+  if(active)paintEntry(active)
+  if(dlg.open)render()
+  try{localStorage.setItem(storeKey,JSON.stringify({on:on.checked,tone:tone.value}))}catch{}
+ }
+ function render(){
+  const filter=$('wireFilter').value
+  const shown=entries.filter(e=>filter==='all'||filter==='live'&&e.source==='監視'||filter==='issue'&&[1,2,5].includes(e.severity)||filter==='recovery'&&e.severity===4)
+  $('wireNote').textContent='この画面で直近500件まで保持　／　表示中 '+shown.length+' 件を保存可能　／　再読み込みで消去'
+  $('wireSave').disabled=!shown.length
+  $('wireRows').innerHTML=shown.map(e=>'<article><small><b style="color:'+colors[e.severity]+'">'+types[e.severity]+'</b>'+esc(e.source+'　'+e.clock+'　'+e.origin)+'</small><div>'+esc(msg(e))+'</div></article>').join('')||'該当する記録はありません'
+  return shown
+ }
+ function open(){render();if(!dlg.open)dlg.showModal()}
+ $('wireSettings').onclick=$('wireOpen').onclick=$('wireRaceSettings').onclick=open
+ $('wireClose').onclick=()=>dlg.close()
+ $('wireFilter').onchange=render
+ tone.onchange=on.onchange=options
+ $('wireSave').onclick=()=>{
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(render(),null,2)],{type:'application/json'}))
+  a.href=url;a.download='racer-events-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+ }
+ options()
+ function send(batch){
+  if(!batch.length)return
+  const now=new Date()
+  for(const e of batch){stampEntry(e,now);entries.unshift(e)}
+  if(entries.length>500)entries.length=500
+  if(dlg.open)render()
+  batch.sort((a,b)=>priority[b.severity]-priority[a.severity])
+  const monitor=batch.filter(e=>e.severity!==6)
+  if(monitor.length)latest=monitor[0]
+  // Keep a current read error visible; the following recovery event can replace it.
+  if(issue&&active?.severity===5&&batch[0].severity!==5)return
+  queue=batch.slice(1,4)
+  paintEntry(batch[0])
+ }
+ function summaryText(levels){
+  const counts=[0,1,2,3].map(n=>levels.filter(x=>x===n).length)
+  const fact='全'+levels.length+'台　正常 '+counts[0]+' ・ 警告 '+counts[1]+' ・ 障害 '+counts[2]+' ・ 整備 '+counts[3]
+  return {counts,fact}
+ }
+ setInterval(()=>{
+  if(issue||Date.now()<until)return
+  if(queue.length){paintEntry(queue.shift());return}
+  if(!prior||!active||active.severity===6||Date.now()-until<11000||(!live&&!playing))return
+  const {counts,fact}=summaryText([...prior.levels.values()])
+  const story=prior.healthy?'全車、順調に走行中です。　'+counts[0]+'台を確認。':fact
+  paintEntry(stampEntry(make(counts[2]?2:counts[1]?1:counts[3]?3:0,'summary','',fact,story,cur().time)))
+ },500)
+ function reset(){prior=null;session++;queue=[];latest=null}
+ function observe(){
+  if(locked&&!live&&source==='デモ再生'){
+   if(!active)paintEntry(stampEntry(make(0,'waiting','','監視データの到着を待っています。','',null,'操作')))
+   return
+  }
+  if(source==='監視停止'){
+   if(!paused){paused=true;reset();send([make(0,'stop','','定期監視を停止しました。','',null,'操作')])}
+   return
+  }
+  paused=false
+  if(!live&&prior&&(idx<prior.index||idx>prior.index+1))reset()
+  const frame=cur(),g=frame.g,time=frame.time,batch=[],levels=new Map()
+  const emit=(severity,event,target,fact,story)=>batch.push(make(severity,event,target,fact,story,time))
+  for(const h of g.values()){
+   const l=level(h),id=h.host
+   levels.set(id,l)
+   if(!prior)continue
+   const before=prior.g.get(id),old=prior.levels.get(id)
+   if(!before){emit(l,'added',id,id+'　監視対象に追加 ・ '+description(h),id+' が新たにエントリー。'+description(h));continue}
+   if(l===old)continue
+   const why=description(h)
+   if(l===2)emit(2,'down',id,id+'　'+why,'おっと、'+id+' にトラブル発生！ '+why+'。')
+   else if(l===3)emit(3,'stopped',id,id+'　'+why,id+' はピットへ。'+why+'。')
+   else if(l===1)emit(1,'warning',id,id+'　'+why,id+' がペースダウン。'+why+'。')
+   else emit(4,'up',id,id+'　正常を確認',id+' が走行に復帰！ 正常を確認しました。')
+  }
+  if(prior)for(const id of prior.g.keys())if(!g.has(id))emit(0,'removed',id,id+' が監視対象から外れました。','')
+  const {counts,fact}=summaryText([...levels.values()])
+  const healthy=counts[0]===g.size
+  if(!prior)emit(counts[2]?2:counts[1]?1:counts[3]?3:0,'snapshot','',fact,'コース状況をお伝えします。'+fact)
+  else if(healthy&&!prior.healthy&&g.size===prior.g.size&&[...g.keys()].every(id=>prior.g.has(id)))
+   emit(4,'healthy','',fact,'全車、正常走行に戻りました！ 全'+counts[0]+'台が正常です。')
+  if(live&&Date.now()-Date.parse(time)>max(90000,3000*period)){prior=null;return}
+  prior={g,index:idx,levels,healthy}
+  send(batch)
+ }
+ function signal(message){
+  if(message===issue)return
+  const was=issue;issue=message
+  if(message)send([make(5,'fetch_error','',message,'',null,live||locked?'監視':'操作')])
+  else if(was&&live)send([make(4,'fetch_ok','','監視データの取得が再開しました。対象の状態は各表示をご確認ください。','')])
+  else if(was&&latest&&latest.severity!==5)paintEntry(latest)
+  else if(was){
+   const e=stampEntry(make(0,'notice_clear','','取得エラーの表示を解除しました。','',null,'操作'))
+   paintEntry(e)
+  }
+ }
+ function raceNews(r,leader){
+  if(!r){
+   heat=null
+   if(!issue){queue=queue.filter(e=>e.severity!==6);if(latest)paintEntry(latest)}
+   return
+  }
+  const winner=r.finish?r.cars.reduce((a,b)=>a.d>b.d?a:b):leader
+  const name=winner.h.host
+  let fact='',story='',event=''
+  if(!heat||heat.round!==r.round){
+   heat={round:r.round,first:name,at:0};event='race_start'
+   fact='第'+r.round+'レース　'+r.cars.length+'台で開始'
+   story='第'+r.round+'レース、'+r.cars.length+'台がスタート！'
+  }else if(r.finish&&!heat.done){
+   heat.done=true;event='race_finish';fact=name+'　首位でフィニッシュ';story=name+' が先頭でフィニッシュ！'
+  }else if(!r.finish&&r.time-heat.at>5){
+   if(heat.first!==name){event='race_lead';fact=name+'　現在首位';story=name+' が現在トップ！';heat.first=name}
+   else if(winner.d>=1600&&!heat.lap){event='race_lap';fact=name+'　最終ラップ';story=name+' が最終ラップを走行中！';heat.lap=true}
+   if(event)heat.at=r.time
+  }
+  if(event)send([make(6,event,name,fact,story,null,'演出')])
+ }
+ return {observe,reset,signal,raceNews}
+})()
+
 function update(){
+ wire.observe()
  $('key').lastElementChild.textContent='速度は演出値 (km/h)　／　白煙 メモリ高負荷　黒煙 障害'
  $('clock').textContent=short(cur().time);$('first').textContent=short(frames[0].time);$('last').textContent=short(frames.at(-1).time)
  $('seek').max=frames.length-1;$('seek').value=idx
@@ -315,7 +469,7 @@ function loop(now){
 }
 $('wall').onclick=()=>$('wall').classList.toggle('active',document.body.classList.toggle('wall'))
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{alert('全画面表示にはブラウザの F11 をお使いください')}}
-function showAlert(msg){if(msg){healthySince=null;if(race)leaveRace(null,true)}$('notice').textContent=msg;$('notice').hidden=!msg;liveStatus()}
+function showAlert(msg){wire.signal(msg);if(msg){healthySince=null;if(race)leaveRace(null,true)}$('notice').textContent=msg;$('notice').hidden=!msg;liveStatus()}
 let job=0,pollTimer,failed='',freshTime=0,period=locked?Number(args.get("seconds"))||5:15
 function freshness(){
  if(!live)return
@@ -329,6 +483,7 @@ function disconnect(){
 }
 function install(data,name,at,run=false){
  if(race)leaveRace()
+ wire.reset()
  frames=data;idx=at;source=name;playing=run;age=0;overview()
  selected=ranked()[0].host;$('search').value='';analyze();update();$('inc').click()
 }
@@ -540,6 +695,7 @@ if(!locked&&flags.get('live')==='1'){
 }
 window.addEventListener('keydown',e=>{
  if(locked&&!$('waiting').hidden)return
+ if($('wireLog').open)return
  if(race){if(e.code==='Escape')leaveRace();return}
  if($('config').open)return
  if(e.key==='Escape'){if(!$('launch').hidden)$('launch').hidden=true;else $('backPack').click();return}
