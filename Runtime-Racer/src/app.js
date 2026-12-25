@@ -747,11 +747,20 @@ function circuit(arr,v){
  for(let i=0;i<H;i+=32)line(0,i,W,i,1,'#96dafa0e')
  let x=W/2,y=(H-20)/2,rx=W*.39,ry=max(25,(H-290)*.42)
  for(let [w,col] of [[50,'#52dbed'],[47,'#202e43'],[1,'#99ccdc']]){
- c.beginPath();c.ellipse(x,y,rx,ry,0,0,PI*2);c.strokeStyle=col;c.lineWidth=w;c.stroke()
+ c.beginPath()
+ if(route){
+ for(let i=0;i<=320;i++){const [u,v]=route.point(i*5);c.lineTo(x+u*rx/64,y+v*ry/43)}
+ c.closePath()
+ }else c.ellipse(x,y,rx,ry,0,0,PI*2);c.strokeStyle=col;c.lineWidth=w;c.stroke()
  }
  text(v.h.host,x,y-15,17,'white',W*.48);text('LAP '+(1+floor(v.d/1600))+'   /   '+round(v.s)+' KM/H',x,y+12,14,paint[v.l])
  arr.sort((a,b)=>(a===v)-(b===v)).forEach(a=>{
  let t=a.d/1600*PI*2,r=(a.i%3-1)*13,X=x+(rx+r)*sin(t),Y=y-(ry+r)*cos(t)
+ if(route){
+ const [u,z]=route.point(a.d),[u1,z1]=route.point(a.d+4)
+ let dx=(u1-u)*rx/64,dy=(z1-z)*ry/43,n=Math.hypot(dx,dy)||1
+ X=x+u*rx/64-r*dy/n;Y=y+z*ry/43+r*dx/n
+ }
  oval(X,Y,10,10,a===v?'white':'#020b16');oval(X,Y,8,8,paint[a.l]);text(a.i+1,X,Y,10,'black')
  hits.push([X,Y,22,22,a.h.host])
  })
@@ -760,8 +769,8 @@ function draw(){
  if(race){raceFrame(0);return}
  let arr=[...fleet.values()],v=fleet.get(selected);if(!v||!W||!H)return
  hits=[]
- turn=motion*(.74*sin(road*.012)+.26*sin(road*.024+.6))
- let hz=max(105,H*((mode===0?.285:.424)+motion*(.037*sin(road*.017)+.022*sin(road*.029))))
+ turn=route?motion*route.bend(road):motion*(.74*sin(road*.012)+.26*sin(road*.024+.6))
+ let hz=max(105,H*((mode===0?.285:.424)+motion*(route?.052*route.hill(road):.037*sin(road*.017)+.022*sin(road*.029))))
 
  $('focus').textContent=(tour?'● ON AIR   /   ':'')+['PACK','CIRCUIT','CHASE','COCKPIT'][mode]+'   /   #'+(v.i+1)+' '+selected+'   ·   '+round(v.s)+' km/h   ·   LAP '+(floor(v.d/1600)+1)
  if(mode===1)return circuit(arr,v)

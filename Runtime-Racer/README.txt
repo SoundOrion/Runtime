@@ -1,4 +1,17 @@
-﻿RUNTIME v6 画像付きメール通知は同梱の Mail-Guide.md を参照してください。
+﻿RUNTIME RACER v7 | CIRCUIT
+
+output/index.html はブラウザで単独起動できます。メール機能は WebView2 版専用です。
+ガレージの CIRCUIT でコースを設定して開始してください。初期値は毎レース自動生成です。
+・再生成で別の候補を表示。白はスタート、橙はジャンプ台です。
+・番号で固定を選択し、100000～999999 を入力すると同じコース形状で走れます。
+・従来コースも選べます。選択はブラウザの保存領域が利用できる場合に記憶します。
+・1周1600m。RACE DEMO は2周とリプレイ後に次のレースへ進みます。背景の切替は従来通りです。
+・ジャンプ台は RACE DEMO 限定です。監視中の速度と判定は監視データに従います。
+・生成処理は src/track.js の makeRoute にあります。編集後は Build-HTML.bat で HTML を再生成してください。
+・既存設定の移行時は WebView2/targets.json の内容を引き継いでください。既定でメール送信は無効です。
+・この版は RACER 単体です。Mail-Guide.md に記載の v6 共通パッケージの CITY と Build-Check.bat は同梱していません。
+
+RUNTIME v6 画像付きメール通知は同梱の Mail-Guide.md を参照してください。
 
 RUNTIME RACER　Temporal 簡易監視版 v5
 

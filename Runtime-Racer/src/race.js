@@ -93,7 +93,7 @@ $('soundRace').onclick=async()=>{
  ambient={ctx,engine,filter,wg};$('soundRace').textContent='音声 ON';await ctx.resume()
  }catch{$('soundRace').textContent='音声利用不可'}
 }
-function jump(d){let u=(d%800-510)/88;return u>0&&u<1?4*u*(1-u):0}
+function jump(d){if(route)return route.lift(d);let u=(d%800-510)/88;return u>0&&u<1?4*u*(1-u):0}
 let cameraChoice=-1
 $('angleRace').onclick=()=>{
  cameraChoice=cameraChoice===2?-1:cameraChoice+1
@@ -111,14 +111,14 @@ function raceFrame(dt){
  let boost=(a.d+73*a.i+130)%610<105
  a.thrust=(a.thrust||0)+((boost?1:0)-(a.thrust||0))*min(1,dt*6)
  a.draft=r.cars.some(b=>b!==a&&b.d>a.d+6&&b.d<a.d+31&&abs(b.lane-a.lane)<.25)
- a.boost=boost;a.target=237+30*sin(r.time*.61+a.i*3)+16*cos(a.i+r.round)+65*boost+cl((r.cars.reduce((m,b)=>m+b.d,0)/r.cars.length-a.d)*.58,-24,32)+15*a.draft-48*abs(sin(a.d*.012))
+ a.boost=boost;a.target=237+30*sin(r.time*.61+a.i*3)+16*cos(a.i+r.round)+65*boost+cl((r.cars.reduce((m,b)=>m+b.d,0)/r.cars.length-a.d)*.58,-24,32)+15*a.draft-48*abs(route?route.bend(a.d+28):sin(a.d*.012))
  if(front&&abs(front.lane-a.lane)<.25&&front.d-a.d<9)a.target=min(a.target,front.s-12);a.s+=cl(a.target-a.s,-88*dt,58*dt);a.d+=a.s*dt/3.6
  }
  r.history.push({time:r.time,cars:r.cars.map(a=>({...a}))})
  while(r.history[0].time<r.time-3)r.history.shift()
  if(max(...r.cars.map(a=>a.d))>=3200)r.finish=r.time
  }else if(r.time-r.finish>=6){
- r.course=(r.course+1)%skies.length;r.round++;newHeat()
+ r.course=(r.course+1)%skies.length;r.round++;if(routeMode==='auto')route=makeRoute(routeNumber());newHeat()
  }
  let replay=!!r.finish,frame=replay?r.history.find(x=>x.time>=r.finish-3+(r.time-r.finish)/2)||r.history.at(-1):r
  let sorted=frame.cars.slice().sort((a,b)=>b.d-a.d)
@@ -126,19 +126,19 @@ function raceFrame(dt){
  let cam=replay?1:cameraChoice>=0?cameraChoice:[0,2,0,1][floor(frame.time/9)%4]
  let v=replay?sorted[0]:cam===1?sorted[floor(sorted.length/2)]:frame.cars.at(-1)
  let old=[mode,road,scene,turn]
- mode=2;road=v.d;scene=r.course;turn=motion*(.78*sin(road*.012)+.20*sin(road*.026))
+ mode=2;road=v.d;scene=r.course;turn=route?motion*route.bend(road):motion*(.78*sin(road*.012)+.20*sin(road*.026))
  let hood=cam===2,air=jump(v.d)
  let lens=lensFor(v.s,v.thrust||0,cam,v.lane*(hood?.78:.69))
  const eye=hood?1:cam===1?.68:.81,follow=lens.depth/eye
  c.save()
  c.translate(W/2,H/2);c.rotate(-turn*.047*lens.rush);c.scale(1.09,1.09);c.translate(-W/2,-H/2)
- let hz=H*((cam===1?.31:hood?.47:.43)+motion*(.046*sin(road*.022)-air*.05+.0015*sin(road*1.19)))
+ let hz=H*((cam===1?.31:hood?.47:.43)+motion*(.046*(route?route.hill(road):sin(road*.022))-air*.05+.0015*sin(road*1.19)))
  const proj=highway(hz,4,lens)
  const tint=(1-cos(frame.time*PI/12))/2
  box(0,0,W,H,grad(0,H,'rgba(5,13,58,'+(.68*tint)+')','rgba(10,15,36,'+(.5*tint)+')'))
  let dusk=grad(0,H,'#ff893000','#ff893000');dusk.addColorStop(hz/H,'rgba(255,133,46,'+(.36*sin(frame.time*PI/12)**2)+')');box(0,0,W,H,dusk)
 
- let ramp=(510-v.d%800+800)%800
+ let ramp=route?route.ramp(v.d):(510-v.d%800+800)%800
  if(ramp<185&&ramp>1){
  let edge=proj(eye*follow/(follow+ramp)),base=proj(eye*follow/(follow+max(.1,ramp-30)))
  for(let k=0;k<12;k++){
@@ -153,7 +153,8 @@ function raceFrame(dt){
  let t=eye*follow/(follow+d),b=proj(t),w=b.r*.298
  let drift=cl((abs(turn)-.62)*3,0,1)
  let x=b.x+a.lane*b.r*.79-turn*drift*w*.09,y=b.y
- let lift=jump(a.d)*w*.86+(a.d%800>480&&a.d%800<510?(a.d%800-480)/30*b.r*.085:0)
+ let next=route?route.ramp(a.d):(510-a.d%800+800)%800
+ let lift=jump(a.d)*w*.86+max(cl(1-next/30,0,1),cl(1-(1600-next)/38,0,1))*b.r*.085
  if(lift)oval(x,y,w*.55,w*.075,'#0005')
  c.save();c.translate(x,y-lift);c.rotate(turn*(.03+drift*.085))
  if(drift&&!lift&&a.skin.kind==='gt'){
@@ -180,7 +181,7 @@ function raceFrame(dt){
  text('#'+(v.i+1)+'  '+v.h.host,W/2,74,15,'white',W*.36)
  const groupInfo=r.groups>1?'   •   GROUP '+(r.page+1)+'/'+r.groups+'   •   全'+r.total+'台':''
  text('RACE '+r.round+'   /   CAM 0'+(cam+1)+groupInfo,W/2,94,12,'#b4dfe9',W*.42)
- let action=jump(v.d)?'AIR':v.boost?'BOOST':v.draft?'SLIPSTREAM':abs(turn)>.7?'DRIFT':''
+ let action=jump(v.d)?'AIR':route&&ramp<125?'JUMP  '+round(ramp)+' m':v.boost?'BOOST':v.draft?'SLIPSTREAM':abs(turn)>.7?'DRIFT':''
  if(action)text(action,W/2,max(121,H*.21),size*.74,'#ddff52')
  c.restore()
  if(ambient){
