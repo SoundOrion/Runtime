@@ -298,3 +298,9 @@ footer{line-height:1.7}
 #history nav{justify-content:flex-start}
 #demo {padding:6px 0}
 @media(max-width:600px){.spark{display:none}nav{padding:9px 6px} #group{max-width:150px}}
+#view {touch-action: none;user-select:none}
+#view:focus-visible {outline:3px solid #509182;outline-offset:-3px}
+#view.magnified {cursor:grab}
+#percent {font:600 13px ui-monospace,monospace;min-width:4ch;text-align:right}
+#motion {font-weight:600;color:var(--accent)}
+#maptools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}

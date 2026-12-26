@@ -5,13 +5,18 @@ function draw() {
   town();
   if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,'#163e33')
 }
-cv.onclick=e=>{
-  const b=cv.getBoundingClientRect(), x=(e.clientX-b.left)*1200/b.width,y=(e.clientY-b.top)*680/b.height;
-  const hit=hits.slice().reverse().find(h=>Math.abs(h.x-x)<h.w && Math.abs(h.y-y)<h.h);
-  if(hit)pick(hit.id)
-};
-$('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'全景':'拡大';draw()};
-$('quiet').onclick=()=>{quiet=!quiet;$('quiet').textContent=quiet?'動きを戻す':'動きを控える';draw()};
+function setMotion(value){
+  quiet=value==='quiet';
+  lively=value==='lively';
+  $('motion').value=value;
+  try{localStorage.setItem('runtime.village.motion',value)}catch{}
+  draw();
+}
+$('motion').onchange=e=>setMotion(e.target.value);
+try {
+  const pref=localStorage.getItem('runtime.village.motion');
+  if(['quiet','normal','lively'].includes(pref))setMotion(pref);
+} catch {}
 $('light').onchange=e=>{light=e.target.value;draw()};
 $('attention').onclick=()=>{
  const issues=rows.filter(a=>warn(a)||a.state==='UNKNOWN').sort((a,b)=>Number(critical(b))-Number(critical(a)));
@@ -19,23 +24,28 @@ $('attention').onclick=()=>{
 };
 $('group').onchange = e => {
   filter = e.target.value;
+  camera.follow=true;
   page = 0;
   render()
 };
 $('search').oninput = () => {
+  camera.follow=true;
   page = 0;
   render()
 };
 $('prev').onclick = () => {
+  camera.follow=true;
   page--;
   render()
 };
 $('next').onclick = () => {
+  camera.follow=true;
   page++;
   render()
 };
 $('tour').onclick = () => {
   tour = !tour;
+  camera.follow=tour;
   render()
 };
 $('runs').onchange = e => {
@@ -138,7 +148,7 @@ setInterval(() => {
 let prevTime = 0;
 
 function animate(now) {
-  if (now-prevTime >= (quiet ? 1000 : 40)) {
+  if (now-prevTime >= (quiet ? 1000 : lively ? 25 : 40)) {
     if(!quiet)time += Math.min(.1,(now-prevTime)/1000);
     prevTime = now;
     draw()

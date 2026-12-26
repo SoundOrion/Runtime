@@ -3,13 +3,17 @@ const source = process.argv.includes('--src')
 const html=fs.readFileSync(source?'src/index.html':'output/index.html','utf8'),cv=createCanvas(1200,680)
 let els=new Map(),elem=()=>({value:'',style:{},classList:{toggle(){}},append(){},replaceChildren(){}})
 for(let m of html.matchAll(/ id="([^"]+)"/g))els.set(m[1],elem())
+cv.style={};cv.classList={toggle(){}};
+cv.getBoundingClientRect=()=>({left:10,top:20,width:600,height:340});
+cv.setPointerCapture=()=>{};
+cv.addEventListener=(name,f)=>cv['on'+name]=f;
 els.set('view',cv);els.get('kind').value='Temporal'
 let ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:n=>n==="canvas"?createCanvas(1,1):elem()},window:{},requestAnimationFrame(){},setInterval(){},location:{hash:''},URLSearchParams,assert,console,save:n=>fs.writeFileSync(n+'.png',cv.toBuffer('image/png')),csv:fs.readFileSync('samples/temporal.csv','utf8')})
 function go(x){vm.runInContext(x,ctx)}
 for (const [,file,body] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
   go(file ? fs.readFileSync('src/'+file,'utf8') : body)
 }
-go(`assert.equal(rows.length,9);assert.equal(lastError,'');draw();save('day');light='night';draw();save('night');$('zoom').onclick();draw();save('zoom');$('zoom').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
+go(`assert.equal(rows.length,9);assert.equal(lastError,'');draw();save('day');setMotion('lively');time=2.4;draw();save('lively');setMotion('normal');light='night';draw();save('night');zoomAt(320,230,2);draw();save('zoom');$('home').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
 go(`getData({kind:'PodList',items:[{metadata:{uid:'abc',namespace:'stage',name:'pod-x'},status:{phase:'Running',conditions:[{type:'Ready',status:'False'}]}}]});assert.equal(rows[0].state,'NotReady');getData({kind:'PodList',items:[]});assert.equal(rows.length,0)`)
 let messages=[],receive
 ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:n=>n==="canvas"?createCanvas(1,1):elem()},window:{chrome:{webview:{postMessage:m=>messages.push(m),addEventListener:(n,f)=>receive=f}},runtimeAlerts:{NotifyOffline:true,NotifyFailure:true,NotifyRecovery:true}},requestAnimationFrame(){},setInterval(){},location:{hash:'#view=Village&input=Kubernetes&seconds=5'},URLSearchParams,assert,console})
@@ -28,7 +32,29 @@ go(`
  $('search').value='worker-0';render();assert.equal(shown.length,1);
  $('attention').onclick();assert.equal(selected,'p23');assert.equal(page,1);
  assert.equal($('search').value,'');assert.equal($('attention').disabled,false);
- $('zoom').onclick();assert(zoom);draw();assert(hits.some(h=>h.id===selected&&h.x>0&&h.x<1200));
- $('quiet').onclick();assert(quiet);
+ zoomAt(600,340,2);focusItem('p23');assert.equal(camera.scale,2);draw();assert(hits.some(h=>h.id===selected&&h.x>0&&h.x<1200));
+ setMotion('quiet');assert(quiet);
  console.log('pagination and focus OK')
+`)
+
+go(`
+ $('home').onclick();
+ let blocked=false;
+ cv.onwheel({clientX:160,clientY:120,deltaMode:0,deltaY:-120,preventDefault(){blocked=true}});
+ assert(blocked);assert(camera.scale>1);
+ assert(Math.abs(camera.x+300*camera.scale-300)<.001);
+ assert(Math.abs(camera.y+200*camera.scale-200)<.001);
+ const px=camera.x;
+ const e={clientX:100,clientY:100,pointerId:1,button:0,isPrimary:true};
+ cv.onpointerdown(e);cv.onpointermove({...e,clientX:90});cv.onpointerup(e);
+ assert.equal(camera.x,px-20);
+ zoomAt(300,200,10);assert.equal(camera.scale,4);
+ zoomAt(300,200,.01);assert.equal(camera.scale,1);
+ assert.equal(camera.x,0);assert.equal(camera.y,0);
+ const original=JSON.stringify(rows);
+ setMotion('lively');assert(!quiet&&lively);
+ for(let i=0;i<12;i++){time=i/2;draw()}
+ assert.equal(JSON.stringify(rows),original);
+ setMotion('normal');assert(!quiet&&!lively);
+ console.log('Camera and animation OK');
 `)

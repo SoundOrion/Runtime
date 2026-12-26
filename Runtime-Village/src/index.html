@@ -11,8 +11,7 @@
     <h1><i class="roof"></i> RUNTIME <em>VILLAGE</em></h1>
     <div class="row">
       <select id="light" aria-label="時間帯"><option value="auto">時刻連動</option><option value="day" selected>昼</option><option value="sunset">夕暮れ</option><option value="night">夜</option></select>
-      <button id="zoom">拡大</button>
-      <button id="quiet">動きを控える</button>
+      <label>動き <select id="motion"><option value="quiet">ひかえめ</option><option value="normal" selected>ふつう</option><option value="lively">にぎやか</option></select></label>
     </div>
     <div class="row">
       <span id="badge"></span>
@@ -49,7 +48,8 @@
             </div>
             <button id="attention">要確認へ</button><button id="tour">自動巡回 OFF</button>
           </nav>
-          <canvas aria-label="職場と住民の稼働状況" width="1200" height="680" id="view"></canvas>
+          <div id="maptools" style="padding:0 14px 9px"><small style="margin-right:auto">ホイールで拡大・縮小　ドラッグで移動</small><span id="percent">100%</span><button id="home">全景に戻る</button></div>
+          <canvas tabindex="0" aria-keyshortcuts="+ - 0" aria-label="職場と住民の稼働状況" width="1200" height="680" id="view"></canvas>
           <footer id="legend"></footer>
         </section>
         <section id="history" style="margin-top:12px">
@@ -91,6 +91,8 @@
   <script src="fixtures.js"></script>
   <script src="dashboard.js"></script>
   <script src="canvas.js"></script>
+  <script src="camera.js"></script>
+  <script src="play.js"></script>
   <script src="village.js"></script>
   <script src="app.js"></script>
 </body>

@@ -2,7 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id), cv = $('view'), c = cv.getContext('2d'), TAU = Math.PI*2;
 const args = new URLSearchParams(location.hash.slice(1)), bridge = window.chrome?.webview, native = bridge && args.has('input') && args.get('input') !== 'Demo', period = Number(args.get('seconds')) || 5;
-let zoom = false, quiet = false, light = 'day';
+let lively = false, quiet = false, light = 'day';
 let arrivals = new Map(), trend = [];
 let origin = native ? '監視': 'デモ';
 let kind = 'Temporal';

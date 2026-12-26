@@ -1,6 +1,7 @@
 // 集計、ページ切替、詳細パネル、Workflow 実行経路
 'use strict';
-function pick(id) {
+function pick(id,follow=true) {
+  camera.follow=follow;
   selected = id;
   tour = false;
   render()
@@ -106,6 +107,7 @@ function render() {
       let g = step.queue + ' / ' + (step.state === 'Workflow' ? 'Workflow': 'Activity');
       button.disabled = !groups.includes(g);
       button.onclick = () => {
+        camera.follow=true;
         filter = g;
         const members=rows.filter(x=>x.group===g);
         const n=members.findIndex(x=>x.name===step.worker);

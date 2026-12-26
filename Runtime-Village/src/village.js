@@ -141,11 +141,15 @@ function cottage(l,dark){
   let target=items.find(critical)||items.find(warn)||items.find(a=>a.state==='UNKNOWN')||items[0];
   houseHits.push({id:target.id,x,y:y-55*l.scale,w:82*l.scale,h:66*l.scale})
 }
-function citizen(a,x,y,i,scale){
+function citizen(a,x,y,i,scale,count){
   const seed=hash(a.id), coat=paints[seed%6],active=a.state==='RUNNING',bad=warn(a),fresh=arrivals.has(a.id)&&Date.now()-arrivals.get(a.id)<3000;
   const moving=!bad&&!['UNKNOWN','Terminating','Succeeded'].includes(a.state);
   let p=time*(active?6:2.5)+seed%17,walk=moving?Math.sin(p):0;
-  x+=moving?Math.sin(p*.36)*(active?12:5):0;
+  const pose=lively&&moving?playPose(seed,active,count===1?45:count===2?20:13):null;
+  if(pose){
+    x+=pose.dx; y+=pose.dy;
+    walk=pose.step;
+  }else if(moving)x+=Math.sin(p*.36)*(active?12:5);
   if(fresh&&!quiet)y+=Math.max(0,1-(Date.now()-arrivals.get(a.id))/2000)*28;
   c.save();c.translate(x,y);c.scale(scale,scale);
   oval(0,0,22,7,'#3f593546');
@@ -153,9 +157,17 @@ function citizen(a,x,y,i,scale){
     c.strokeStyle='#fffabe';c.lineWidth=4;c.beginPath();c.ellipse(0,0,25,9,0,0,TAU);c.stroke()
   }
   for(let side of [-1,1])oval(side*6,-4+walk*side*3,5,6,'#503e37');
-  c.translate(0,-Math.abs(walk)*2.6);
+  if(pose){
+    playBall(22,0,pose.ball,seed);
+    if(active)for(let j=0;j<3;j++){
+      let u=(time*2+j/3)%1;
+      oval(-10-u*12,2-u*8,2+u*2,2+u*2,'rgba(255,250,213,'+(.7-u*.7)+')')
+    }
+    c.translate(0,-pose.jump);c.rotate(pose.lean);
+  }
+  c.translate(0,-Math.abs(walk)*(pose?4:2.6));
   box(-12,-28,24,23,8,coat);box(-12,-25,24,5,2,'#fff0bc');
-  for(let side of [-1,1])oval(side*13,-16+walk*side*3,4.7,6,'#f5d3a2');
+  for(let side of [-1,1])oval(side*(pose?.hand>0?20:13),-16+walk*side*3-(side===1&&pose?pose.hand:0),4.7,6,'#f5d3a2');
   let fur=['#fff0d2','#e6a96d','#bb8664','#f9dba1'][seed%4];
   for(let side of [-1,1]){
     let X=side*12;
@@ -188,9 +200,15 @@ function town(){
   const sky=light==='auto'?(hour<6||hour>=19?'night':hour>=16?'sunset':'day'):light;
   const dark=sky==='night';
   const focus=lots.find(l=>l.items.some(a=>a.id===selected));
-  let z=zoom&&focus?1.75:1,dx=focus?Math.max(1200-1200*z,Math.min(0,600-z*focus.x)):0,dy=focus?Math.max(680-680*z,Math.min(0,340-z*focus.y)):0;
+  if(camera.follow)centerResident(focus);
+  const {scale:z,x:dx,y:dy}=camera;
+  const percent=Math.round(100*z)+'%';
+  if($('percent').textContent!==percent){
+    $('percent').textContent=percent;
+    cv.classList.toggle('magnified',z>1);
+  }
   // 地形を等倍でキャッシュした後、ズームを適用
-  background(lots);
+  if(z===1||!terrain||terrainKey!==lots.map(l=>l.x+','+l.y).join('|'))background(lots);
   c.save();c.translate(dx,dy);c.scale(z,z);
   if(z!==1)c.drawImage(terrain,0,0);
   for(let i=0;i<40;i++){
@@ -208,6 +226,7 @@ function town(){
     fill([[u-12,285],[u,274],[u+12,285]],'#3c6159');
     if(dark)glow(u,295,54,'#ffd464bd')
   }
+  if(lively)wildlife(dark);
   houseHits=[];
   for(let l of lots){
     cottage(l,dark);
@@ -216,7 +235,7 @@ function town(){
     let wait=l.items[0].wait;
     plaque((bad?'!  ':'')+(name.length>16?name.slice(0,15)+'…':name)+(wait>0?'  +'+wait:''),l.x,l.y-135*scale,bad?'#a33a30':sel?'#184f42':'#fffae8',bad||sel?'white':'#304e39',15);
     houseHits.push({id:l.items.find(warn)?.id||l.items[0].id,x:l.x,y:l.y-135*scale,w:82,h:14});
-    l.items.forEach((a,i)=>citizen(a,l.x+(i-(l.items.length-1)/2)*69,l.y+54*scale,shown.indexOf(a),scale))
+    l.items.forEach((a,i)=>citizen(a,l.x+(i-(l.items.length-1)/2)*69,l.y+54*scale,shown.indexOf(a),scale,l.items.length))
   }
   c.restore();
   hits=[...houseHits,...hits].map(h=>({...h,x:h.x*z+dx,y:h.y*z+dy,w:h.w*z,h:h.h*z}))

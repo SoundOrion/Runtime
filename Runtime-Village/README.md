@@ -1,10 +1,11 @@
-# RUNTIME VILLAGE v2
+# RUNTIME VILLAGE v2.1
 
 箱庭専用版です。従来の RuntimeWorlds.csproj と EXE 名を維持しました。旧 targets.json の View は無視されます。設定は既存環境から引き継げます。既存版と同時に使う場合は作業ディレクトリと BrowserFolder、CsvFolder を分け、二重通知にご注意ください。
 
-- 上部の「拡大」は選択中の住民の家を中心に拡大します。自動巡回と併用できます。
+- 村の上でホイールを回すとポインターを中心に1〜4倍で拡大縮小します。拡大中はドラッグで移動し、「全景に戻る」でリセットできます。手動でズームや移動をすると自動巡回が止まります。村にフォーカスがあるときは＋／－、矢印、0でも操作できます。
 - 「要確認へ」は検索と職場の絞り込みを解除し、全ページから異常や状態未確認の住民を順に表示します。住民または家のクリックでも選択できます。
-- 昼、夕暮れ、夜と端末時刻連動を選択できます。初期は昼です。時刻連動では6時から昼、16時から夕暮れ、19時から夜です。「動きを控える」はアニメーションを止めます。データ受信は継続します。
+- 昼、夕暮れ、夜と端末時刻連動を選択できます。初期は昼です。時刻連動では6時から昼、16時から夕暮れ、19時から夜です。
+- 動きは「ふつう」が初期値です。「ひかえめ」はアニメーションを止め、「にぎやか」は待機時の遊びや仕事中の駆け足などを加えます。選択はブラウザ内に保存します。演出はデータ受信、判定、通知に影響しません。
 - 住民の番号はページ内の一覧と対応します。緑の番号は通常の住民、! は要確認、? は状態未確認、＋は新しく検出した枠またはPodです。屋根の W は Workflow、A は Activity、+数値 はキュー単位の待ち件数です。複数棟の同じ職場で重ねて加算しないでください。
 - 左上の棒グラフは直近40回までの全体の監視枠数またはPod数です。ファイルを開いたときや監視先を変えたときにリセットします。
 
@@ -25,6 +26,8 @@
 | 集計、一覧、詳細、履歴、Workflow 表示 | src/dashboard.js |
 | 共通の Canvas 描画、座標変換 | src/canvas.js |
 | 地形・家・住民・配置 | src/village.js の villageBase、cottage、citizen、town |
+| ズームと移動 | src/camera.js |
+| にぎやかな村の演出 | src/play.js |
 | 操作、デモ増減、自動巡回、WebView2受信 | src/app.js |
 
 例として、VILLAGE の屋根の色は src/village.js の paints、住民は同ファイルの citizen で変更できます。画面の id は JavaScript が参照します。変更する場合は参照側も修正してください。JavaScript は共通のスコープを使います。ファイルを追加するときは src/index.html 末尾の script タグの並びに追加します。結合はこの順です。名前は半角英数字とハイフン、アンダースコアを使い、src 直下に配置してください。
@@ -33,7 +36,7 @@
 
 - Windows PowerShell では .\Build-HTML.ps1 を実行できます。BAT も同じ処理を呼びます。
 - Node.js 20 以降がある場合は node build-html.cjs でも同じ単体HTMLを作れます。PowerShell を使わずに生成済みの HTML でビルドする場合は dotnet build WebView2/RuntimeWorlds.csproj -p:SkipUiBuild=true を使います。
-- 任意のテストには Node.js と @napi-rs/canvas が必要です。npm install --no-save @napi-rs/canvas の後、node check.cjs --src と node check.cjs でそれぞれ分割版と単体版を検証します。描画結果 day.png、night.png、zoom.png、pods.png を作業フォルダに出力します。
+- 任意のテストには Node.js と @napi-rs/canvas が必要です。npm install --no-save @napi-rs/canvas の後、node check.cjs --src と node check.cjs でそれぞれ分割版と単体版を検証します。描画結果 day.png、night.png、zoom.png、lively.png、pods.png を作業フォルダに出力します。
 - 検証環境では Node.js 版で再生成しました。Windows の PowerShell 実行、.NET ビルド、実ブラウザと実サーバーでの動作は未確認です。
 
 ## アプリ概要
