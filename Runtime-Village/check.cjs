@@ -13,7 +13,18 @@ function go(x){vm.runInContext(x,ctx)}
 for (const [,file,body] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
   go(file ? fs.readFileSync('src/'+file,'utf8') : body)
 }
-go(`assert.equal(rows.length,9);assert.equal(lastError,'');draw();save('day');setMotion('lively');time=2.4;draw();save('lively');setMotion('normal');light='night';draw();save('night');zoomAt(320,230,2);draw();save('zoom');$('home').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
+go(`assert.equal(rows.length,9);assert.equal(lastError,'');
+assert.equal(light,'auto');assert.equal(season,'auto');
+for(let m=0;m<12;m++){
+ nature(new Date(2026,m,4,12));assert.equal(current,['winter','winter','spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter'][m]);assert.equal(nightAmount,0)
+}
+nature(new Date(2026,11,1,21));assert.equal(nightAmount,1);
+const snapshot=JSON.stringify(rows);
+for(let [s,h] of [['spring','day'],['summer','day'],['autumn','sunset'],['winter','night']]){
+ $('season').value=s;$('season').onchange();$('light').value=h;$('light').onchange();assert.equal(season,s);assert.equal(light,h);draw();save(s)
+}
+assert.equal(JSON.stringify(rows),snapshot);
+season='summer';light='day';draw();save('day');setMotion('lively');time=2.4;draw();save('lively');setMotion('normal');light='night';draw();save('night');zoomAt(320,230,2);draw();save('zoom');$('home').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
 go(`getData({kind:'PodList',items:[{metadata:{uid:'abc',namespace:'stage',name:'pod-x'},status:{phase:'Running',conditions:[{type:'Ready',status:'False'}]}}]});assert.equal(rows[0].state,'NotReady');getData({kind:'PodList',items:[]});assert.equal(rows.length,0)`)
 let messages=[],receive
 ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:n=>n==="canvas"?createCanvas(1,1):elem()},window:{chrome:{webview:{postMessage:m=>messages.push(m),addEventListener:(n,f)=>receive=f}},runtimeAlerts:{NotifyOffline:true,NotifyFailure:true,NotifyRecovery:true}},requestAnimationFrame(){},setInterval(){},location:{hash:'#view=Village&input=Kubernetes&seconds=5'},URLSearchParams,assert,console})
@@ -58,3 +69,12 @@ go(`
  setMotion('normal');assert(!quiet&&!lively);
  console.log('Camera and animation OK');
 `)
+
+ctx.performance={now:()=>2470}
+go(`zoomAt(600,340,2);tour=true;camera.tick=2400;
+const before=camera.x;
+centerResident({items:[{id:selected}],x:100,y:100});
+assert(camera.x>before&&camera.x<0);
+manualCamera();assert(!tour);
+setMotion('quiet');const frozen=time;animate(10000);assert.equal(frozen,time);
+console.log('Seasons, camera easing and quiet mode OK')`)

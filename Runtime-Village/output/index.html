@@ -311,16 +311,34 @@ footer{line-height:1.7}
 #percent {font:600 13px ui-monospace,monospace;min-width:4ch;text-align:right}
 #motion {font-weight:600;color:var(--accent)}
 #maptools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* 常設モニター用。色は昼夜に合わせて変え、異常は点滅させない。 */
+body{--bg:#e2eadf;--panel:#f8f7ed;--error:#a0362b;--warn:#885508;--muted:#516579;--ok:#246946}
+body.sunset{--panel:#f7edda;--bg:#e9d9c5;--fg:#503f35;--sub:#725a4b;--accent:#844736;--line:#d6c5ab}
+body.night{color-scheme:dark;--bg:#152633;--panel:#203747;--line:#3b5462;--fg:#e0ece9;--accent:#a4dec8;--sub:#b2c8cd;--ink:#152633;--ok:#9cdab3;--warn:#ffd18c;--error:#ffac99;--muted:#c3d5de}
+body.night #badge{background:#373d42;color:#f2d5a3}
+body.night .roof{background:#9ad0ba}
+body.night #attention:not(:disabled){background:#623c36;color:#ffe1bc}
+body.night button:hover,body.night .file:hover{background:#355368;color:#fff}
+body,article,header,aside,section,button,select,input,.file,#detail{transition:background-color 2s,color 2s,border-color 2s}
+button,select,input,.file{transition-duration:.2s}
+body.issues article:last-child{box-shadow:inset 4px 0 var(--error)}
+body.issues article:last-child b{color:var(--error)}
+#group{max-width:min(50vw,360px)}
+#status{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
   <header>
     <h1><i class="roof"></i> RUNTIME <em>VILLAGE</em></h1>
     <div class="row">
-      <select id="light" aria-label="時間帯"><option value="auto">時刻連動</option><option value="day" selected>昼</option><option value="sunset">夕暮れ</option><option value="night">夜</option></select>
+      <select id="season" aria-label="季節"><option value="auto">季節連動</option><option value="spring">春・桜</option><option value="summer">夏・新緑</option><option value="autumn">秋・紅葉</option><option value="winter">冬・雪景色</option></select>
+      <select id="light" aria-label="時間帯"><option value="auto">時刻連動</option><option value="day">昼</option><option value="sunset">夕暮れ</option><option value="night">夜</option></select>
       <label>動き <select id="motion"><option value="quiet">ひかえめ</option><option value="normal" selected>ふつう</option><option value="lively">にぎやか</option></select></label>
     </div>
     <div class="row">
+      <button id="sound">環境音 OFF</button>
       <span id="badge"></span>
       <button id="full">全画面</button>
     </div>
@@ -432,10 +450,10 @@ const warn = item => critical(item) || warnings.has(item.state) ||
   item.pressure === 'High' || item.pressure === 'Critical';
 
 function color(state) {
-  if (failures.has(state)) return '#ed705f';
-  if (warnings.has(state)) return '#e7a63d';
-  if (['UNKNOWN', 'Terminating', 'Succeeded'].includes(state)) return '#8f9ea8';
-  return '#38834e';
+  if (failures.has(state)) return 'var(--error)';
+  if (warnings.has(state)) return 'var(--warn)';
+  if (['UNKNOWN', 'Terminating', 'Succeeded'].includes(state)) return 'var(--muted)';
+  return 'var(--ok)';
 }
 
 const el = (n, t) => {
@@ -706,6 +724,7 @@ window.mailFocus = id => !lastError && focusItem(id);
 function render() {
   let k = kind === 'Kubernetes';
   $('attention').disabled=!rows.some(a=>warn(a)||a.state==='UNKNOWN');
+  document.body.classList.toggle('issues',!$('attention').disabled);
   $('badge').textContent = origin;
   $('local').hidden = !!native;
   $('demo').hidden = origin !== 'デモ';
@@ -875,6 +894,7 @@ function placeCamera(x,y) {
   camera.y = clamp(y, cv.height*k, 0);
 }
 function home() {
+  manualCamera();
   camera.scale=1;
   camera.follow=false;
   placeCamera(0,0);
@@ -893,7 +913,19 @@ function centerResident(lot) {
   if(!lot || camera.scale===1) return;
   const index=lot.items.findIndex(a=>a.id===selected);
   const x=lot.x+(index-(lot.items.length-1)/2)*69;
-  placeCamera(600-x*camera.scale,340-(lot.y-8)*camera.scale);
+  const tx=600-x*camera.scale,ty=340-(lot.y-8)*camera.scale;
+  if(!tour||quiet){placeCamera(tx,ty);return}
+  // 巡回のみ滑らかに追従。手動選択・要確認への移動は即時。
+  const now=performance.now();
+  const dt=clamp(now-(camera.tick??now),0,90);
+  camera.tick=now;
+  const ease=1-Math.exp(-dt/820);
+  const advance=(p,q,limit)=>{
+    const diff=clamp(q,limit,0)-p;
+    return Math.abs(diff)<.35?p+diff:p+diff*ease
+  };
+  placeCamera(advance(camera.x,tx,cv.width*(1-camera.scale)),
+              advance(camera.y,ty,cv.height*(1-camera.scale)));
 }
 function manualCamera() {
   camera.follow=false;
@@ -991,7 +1023,8 @@ function wildlife(dark) {
     oval(13,-8,4,2,'#ff932c');
     c.restore()
   }
-  for(let i=0;i<8;i++){
+  if(current==='winter')return;
+  for(let i=0;i<(lively?8:3);i++){
     const x=174+125*i+39*Math.sin(time*1.15+i*2);
     const y=373+25*Math.cos(time*1.6+i*4);
     const flap=1+4*Math.abs(Math.cos(time*12+i));
@@ -1028,28 +1061,29 @@ function pine(x,y,s,n){
       fill([[-w,dy],[0,dy-52],[w,dy],[0,dy+8]],['#286454','#387f60','#5d9a62'][j]);
       fill([[0,dy-52],[w,dy],[0,dy+8]],'#194a4336')
     }
+    if(current==='winter')fill([[-15,-72],[0,-108],[15,-72],[0,-78]],'#f0f6f3');
   }else{
-    for(let [dx,dy,r,col] of [[3,-40,33,'#497e4a'],[-17,-43,22,'#609449'],[15,-54,23,'#7aaa4d'],[-4,-69,24,n%5?'#91bb54':'#ebac42'],[-12,-76,13,'#ffffff20']])oval(dx,dy,r,r,col);
-    if(n%4===0)for(let j=0;j<5;j++)oval(-21+j*10,-43-(j*13%31),4,4,'#ff8651')
+    for(let [dx,dy,r,col] of [[3,-40,33,palette[1]],[-17,-43,22,palette[2]],[15,-54,23,palette[3]],[-4,-69,24,palette[4]],[-12,-76,13,'#ffffff20']])oval(dx,dy,r,r,col);
+    if(current==='spring'||(n%4===0&&current!=='winter'))for(let j=0;j<5;j++)oval(-21+j*10,-43-(j*13%31),3,3,current==='spring'?'#fff1e3':'#ef9650')
   }
   c.restore()
 }
 function stream(y){return 90+Math.sin(y*.014)*39+Math.sin(y*.005)*40}
 function background(lots){
-  let key=lots.map(l=>l.x+','+l.y).join('|');
+  let key=terrainId(lots);
   if(terrain&&terrainKey===key){c.drawImage(terrain,0,0);return}
   terrainKey=key;
   let seed=907, rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   let sky=c.createLinearGradient(0,0,0,680);
   sky.addColorStop(0,'#89c8cf');sky.addColorStop(.2,'#ffebc0');sky.addColorStop(1,'#c4dd96');
   c.fillStyle=sky;c.fillRect(0,0,1200,680);
-  for(let i=0;i<22;i++)oval(i*65,125,120,50+rand()*70,i%2?'#83b292':'#9ac2a1');
-  oval(610,580,1180,500,'#aacf77');
+  for(let i=0;i<22;i++)oval(i*65,125,120,50+rand()*70,current==='winter'?'#adc7c9':i%2?'#83b292':'#9ac2a1');
+  oval(610,580,1180,500,palette[0]);
   for(let i=0;i<48;i++)pine(i*28-30,112+rand()*20,.5+rand()*.54,i);
   for(let i=0;i<1850;i++){
     let x=rand()*1200,y=132+rand()*560;
     oval(x,y,rand()*7+1,rand()*2+1,i%2?'#f1ef9b40':'#4a905126');
-    if(i%14===0)for(let j=0;j<3;j++)oval(x+j*5,y-j%2*4,2.5,2.4,['#fff7cf','#ffae72','#fefbf0'][i%3])
+    if(i%14===0&&current!=='winter')for(let j=0;j<3;j++)oval(x+j*5,y-j%2*4,2.5,2.4,['#fff7cf','#ffae72','#fefbf0'][i%3])
   }
   function trail(points,w,col){
     c.beginPath();for(let p of points)c.lineTo(...p);
@@ -1062,6 +1096,7 @@ function background(lots){
   // 小さな野菜畑と柵
   for(const px of [166,1040]){
     let py=lots.length>6?645:391;
+    if(current==='winter'){snowman(px+44,py+14);continue}
     box(px,py-23,93,38,10,'#a98552');
     for(let k=0;k<6;k++)for(let j=0;j<2;j++){
       let u=px+8+k*15,v=py-13+j*16;
@@ -1112,6 +1147,7 @@ function cottage(l,dark){
   fill([[-68,-60],[-44,-101],[51,-101],[86,-70],[62,-52]],roof);
   fill([[-68,-60],[-36,-98],[43,-98],[65,-59],[66,-52],[-67,-52]],roof);
   for(let j=0;j<4;j++)line([-60+7*j,-60-10*j],[61-5*j,-60-10*j],'#ffffff36',3);
+  if(current==='winter'){line([-47,-100],[49,-100],'#f5f9f8',8);line([-63,-57],[61,-57],'#f3f7f5',6)}
   line([-67,-52],[65,-52],'#835943',6);
   fill([[-30,-49],[0,-82],[30,-49]],'#fff3d3');
   for(let a of [-1,1])line([0,-83],[30*a,-50],'#82543b',5);
@@ -1200,9 +1236,8 @@ function town(){
     l.y=levels===1?354:levels===2?245+291*Math.floor(i/cols):185+182*Math.floor(i/cols);
     l.scale=scale
   });
-  const hour=new Date().getHours();
-  const sky=light==='auto'?(hour<6||hour>=19?'night':hour>=16?'sunset':'day'):light;
-  const dark=sky==='night';
+  const amber=nature();
+  const dark=nightAmount>.48;
   const focus=lots.find(l=>l.items.some(a=>a.id===selected));
   if(camera.follow)centerResident(focus);
   const {scale:z,x:dx,y:dy}=camera;
@@ -1212,7 +1247,7 @@ function town(){
     cv.classList.toggle('magnified',z>1);
   }
   // 地形を等倍でキャッシュした後、ズームを適用
-  if(z===1||!terrain||terrainKey!==lots.map(l=>l.x+','+l.y).join('|'))background(lots);
+  if(z===1||!terrain||terrainKey!==terrainId(lots))background(lots);
   c.save();c.translate(dx,dy);c.scale(z,z);
   if(z!==1)c.drawImage(terrain,0,0);
   for(let i=0;i<40;i++){
@@ -1220,8 +1255,10 @@ function town(){
     let x=stream(y)+Math.sin(i*47+time)*22;
     line([x-6,y],[x+6,y],'#d1ffff9a',2)
   }
-  if(sky!=='day')box(0,0,1200,680,0,dark?'#10234caa':'#f875334d');
-  if(dark)for(let i=0;i<28;i++)glow((i*173)%1200,190+i*17+8*Math.sin(time+i),6,'#fffe84');
+  tint(amber*.29,'#ec874c');
+  tint(nightAmount*.68,'#14284d');
+  drift();
+  if(dark&&current==='summer')for(let i=0;i<18;i++)glow((i*173)%1200,190+i*17+8*Math.sin(time+i),6,'#fffe84');
   for(let i=0;i<2;i++){
     const u=stream(355)+(i?61:-61);
     line([u,330],[u,293],'#574e3e',5);
@@ -1230,19 +1267,150 @@ function town(){
     fill([[u-12,285],[u,274],[u+12,285]],'#3c6159');
     if(dark)glow(u,295,54,'#ffd464bd')
   }
-  if(lively)wildlife(dark);
+  if(!quiet)wildlife(dark);
   houseHits=[];
   for(let l of lots){
     cottage(l,dark);
-    let bad=l.items.some(warn),sel=l===focus;
+    if(nightAmount>0){
+      c.save();c.translate(l.x,l.y);c.scale(scale,scale);
+      c.globalAlpha=nightAmount*.38;
+      fill([[-68,-60],[-44,-101],[51,-101],[86,-70],[80,-12],[57,3],[-58,3],[-58,-51],[-68,-51]],'#172848');
+      c.globalAlpha=nightAmount;
+      for(const X of [-34,34]){
+        box(X-11,-38,22,20,2,'#ffdb8b');
+        line([X,-38],[X,-17],'#a5754e',2);line([X-10,-28],[X+10,-28],'#a5754e',2);
+        glow(X,-28,44,'#ffcd686b')
+      }
+      c.restore()
+    }
+    let bad=l.items.some(warn),unknown=l.items.some(a=>a.state==='UNKNOWN'),sel=l===focus;
     let name=l.name.replace(/ \/ Workflow$/,' · W').replace(/ \/ Activity$/,' · A');
     let wait=l.items[0].wait;
-    plaque((bad?'!  ':'')+(name.length>16?name.slice(0,15)+'…':name)+(wait>0?'  +'+wait:''),l.x,l.y-135*scale,bad?'#a33a30':sel?'#184f42':'#fffae8',bad||sel?'white':'#304e39',15);
-    houseHits.push({id:l.items.find(warn)?.id||l.items[0].id,x:l.x,y:l.y-135*scale,w:82,h:14});
+    plaque((bad?'!  ':unknown?'?  ':'')+(name.length>16?name.slice(0,15)+'…':name)+(wait>0?'  +'+wait:''),l.x,l.y-135*scale,bad?'#a33a30':unknown?'#46576c':sel?'#184f42':dark?'#304558':'#fffae8',bad||unknown||sel||dark?'white':'#304e39',15);
+    houseHits.push({id:l.items.find(critical)?.id||l.items.find(warn)?.id||l.items.find(a=>a.state==='UNKNOWN')?.id||l.items[0].id,x:l.x,y:l.y-135*scale,w:82,h:14});
     l.items.forEach((a,i)=>citizen(a,l.x+(i-(l.items.length-1)/2)*69,l.y+54*scale,shown.indexOf(a),scale,l.items.length))
   }
   c.restore();
   hits=[...houseHits,...hits].map(h=>({...h,x:h.x*z+dx,y:h.y*z+dy,w:h.w*z,h:h.h*z}))
+}
+
+;
+// src/nature.js
+// 時間と季節は表示専用。監視データには触れない。
+'use strict';
+const landscapes={
+ spring:['#bed699','#a87570','#d88f92','#eda7a6','#ffccc2','#fcaeb1'],
+ summer:['#accf95','#528365','#649775','#7caf76','#9ac984','#fff5bd'],
+ autumn:['#d7c686','#995b46','#bd6746','#df8852','#f6ba64','#d46533'],
+ winter:['#dbe7e6','#739392','#98b4b7','#bfd4d7','#f6faf5','#fff']
+};
+let season='auto',current='summer',palette=landscapes.summer,skyMode='',nightAmount=0;
+function nature(d=new Date()){
+  current=season==='auto'?['winter','spring','summer','autumn'][Math.floor(((d.getMonth()+1)%12)/3)]:season;
+  palette=landscapes[current];
+  const hour=d.getHours()+d.getMinutes()/60;
+  const fade=(start,end)=>clamp((hour-start)/(end-start),0,1);
+  nightAmount=light==='auto'?1-fade(5,7)+fade(17,19):Number(light==='night');
+  const amber=light==='auto'?Math.max(0,1-Math.abs(hour-6)/1.5,1-Math.abs(hour-17)/2):Number(light==='sunset');
+  const mode=nightAmount>=.55?'night':amber>.25?'sunset':'day';
+  if(mode!==skyMode){
+    skyMode=mode;
+    document.body.classList.toggle('night',mode==='night');
+    document.body.classList.toggle('sunset',mode==='sunset');
+  }
+  return amber
+}
+function terrainId(lots){return current+lots.map(l=>l.x+','+l.y).join('|')}
+function drift(){
+  if(quiet||current==='summer')return;
+  const snow=current==='winter';
+  for(let i=0;i<(snow?45:19);i++){
+    const t=time*(snow?10:14)+i*97;
+    const y=t%730-20,x=(i*233+t*.31+22*Math.sin(t*.023+i))%1260-30;
+    c.save();c.translate(x,y);c.rotate(i+t*.036);
+    c.globalAlpha=.74*Math.min(1,(y+20)/70,(710-y)/60);
+    oval(0,0,snow?2:5,2.3,palette[5]);c.restore()
+  }
+}
+function snowman(x,y){
+  oval(x+5,y+2,24,6,'#79949a55');
+  oval(x,y-12,17,16,'#f8fcfa');oval(x,y-34,13,13,'#fffef6');
+  box(x-14,y-27,28,6,3,'#b15340');box(x+6,y-26,6,15,2,'#c86448');
+  for(const a of [-1,1]){
+    oval(x+a*5,y-36,1.7,2,'#383d49');
+    line([x+a*14,y-16],[x+a*25,y-23],'#886047',2)
+  }
+  fill([[x,y-33],[x-10,y-30],[x,y-29]],'#ed9355');
+  box(x-11,y-55,22,13,6,'#438880');box(x-14,y-45,28,5,2,'#316057');
+  oval(x,y-56,4,4,'#fff')
+}
+function tint(amount,col){
+  if(!amount)return;
+  c.save();c.globalAlpha=amount;box(0,0,1200,680,0,col);c.restore()
+}
+for(const id of ['season','light']){
+  const control=$(id);
+  function change(value){
+    if(id==='light')light=value;else season=value;
+    control.value=value
+  }
+  let pref;
+  try{pref=localStorage.getItem('runtime.village.'+id)}catch{}
+  change(Array.from(control.options||[]).some(o=>o.value===pref)?pref:'auto');
+  control.onchange=()=>{
+    change(control.value);
+    try{localStorage.setItem('runtime.village.'+id,control.value)}catch{}
+    draw()
+  }
+}
+
+;
+// src/ambient.js
+// 川音と鳥の短い鳴き声。端末内で合成し、起動時は必ず無音。
+'use strict';
+let audio,birds;
+const sound=$('sound');
+sound.onclick=async()=>{
+  sound.disabled=true;
+  try{
+    if(audio){
+      clearInterval(birds);
+      const a=audio;
+      a.master.gain.setTargetAtTime(0,a.currentTime,.055);
+      setTimeout(()=>a.close(),360);
+      audio=null;sound.textContent='環境音 OFF';sound.classList.toggle('on',false);return
+    }
+    const a=audio=new AudioContext();
+    await a.resume();
+    const main=a.master=a.createGain();
+    main.connect(a.destination);main.gain.value=0;
+    main.gain.setTargetAtTime(.16,a.currentTime,.6);
+    const buffer=a.createBuffer(1,a.sampleRate*9,a.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let j=0;j<samples.length;j++)samples[j]=Math.random()*2-1;
+    const flow=a.createBufferSource(),filter=a.createBiquadFilter();
+    flow.buffer=buffer;flow.loop=true;
+    filter.type='lowpass';filter.frequency.value=850;
+    const swell=a.createOscillator(),depth=a.createGain();
+    swell.frequency.value=.12;depth.gain.value=135;
+    swell.connect(depth).connect(filter.frequency);swell.start();
+    flow.connect(filter).connect(main);flow.start();
+    birds=setInterval(()=>{
+      if(skyMode==='night'||Math.random()<.4)return;
+      for(let j=0;j<2;j++){
+        const v=a.createOscillator(),g=a.createGain(),start=a.currentTime+j*.18;
+        v.frequency.setValueAtTime(1850+Math.random()*600,start);
+        v.frequency.exponentialRampToValueAtTime(3380,start+.06);
+        v.frequency.exponentialRampToValueAtTime(2350,start+.14);
+        g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.031,start+.03);
+        g.gain.linearRampToValueAtTime(0,start+.14);
+        v.connect(g).connect(main);v.start(start);v.stop(start+.15)
+      }
+    },9400);
+    sound.textContent='環境音 ON';sound.classList.toggle('on',true)
+  }catch{
+    audio?.close();audio=null;sound.textContent='環境音 利用不可'
+  }finally{sound.disabled=false}
 }
 
 ;
@@ -1252,7 +1420,7 @@ function town(){
 function draw() {
   hits = [];
   town();
-  if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,'#163e33')
+  if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,skyMode==='night'?'#fff5dc':'#163e33')
 }
 function setMotion(value){
   quiet=value==='quiet';
@@ -1266,7 +1434,7 @@ try {
   const pref=localStorage.getItem('runtime.village.motion');
   if(['quiet','normal','lively'].includes(pref))setMotion(pref);
 } catch {}
-$('light').onchange=e=>{light=e.target.value;draw()};
+
 $('attention').onclick=()=>{
  const issues=rows.filter(a=>warn(a)||a.state==='UNKNOWN').sort((a,b)=>Number(critical(b))-Number(critical(a)));
  if(issues.length)focusItem(issues[(issues.findIndex(a=>a.id===selected)+1)%issues.length].id)
@@ -1398,7 +1566,7 @@ let prevTime = 0;
 
 function animate(now) {
   if (now-prevTime >= (quiet ? 1000 : lively ? 25 : 40)) {
-    if(!quiet)time += Math.min(.1,(now-prevTime)/1000);
+    if(!quiet)time += Math.min(.1,(now-prevTime)/1000)*(lively?.86:.62);
     prevTime = now;
     draw()
   }
@@ -1421,7 +1589,7 @@ setInterval(() => {
     } else selected = shown[i].id;
     render()
   }
-}, 6000);
+}, 14000);
 requestAnimationFrame(animate)
 
 ;

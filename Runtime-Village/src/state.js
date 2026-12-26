@@ -35,10 +35,10 @@ const warn = item => critical(item) || warnings.has(item.state) ||
   item.pressure === 'High' || item.pressure === 'Critical';
 
 function color(state) {
-  if (failures.has(state)) return '#ed705f';
-  if (warnings.has(state)) return '#e7a63d';
-  if (['UNKNOWN', 'Terminating', 'Succeeded'].includes(state)) return '#8f9ea8';
-  return '#38834e';
+  if (failures.has(state)) return 'var(--error)';
+  if (warnings.has(state)) return 'var(--warn)';
+  if (['UNKNOWN', 'Terminating', 'Succeeded'].includes(state)) return 'var(--muted)';
+  return 'var(--ok)';
 }
 
 const el = (n, t) => {

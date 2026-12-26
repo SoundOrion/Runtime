@@ -1,10 +1,12 @@
-# RUNTIME VILLAGE v2.1
+# RUNTIME VILLAGE v2.2
 
 箱庭専用版です。従来の RuntimeWorlds.csproj と EXE 名を維持しました。旧 targets.json の View は無視されます。設定は既存環境から引き継げます。既存版と同時に使う場合は作業ディレクトリと BrowserFolder、CsvFolder を分け、二重通知にご注意ください。
 
 - 村の上でホイールを回すとポインターを中心に1〜4倍で拡大縮小します。拡大中はドラッグで移動し、「全景に戻る」でリセットできます。手動でズームや移動をすると自動巡回が止まります。村にフォーカスがあるときは＋／－、矢印、0でも操作できます。
 - 「要確認へ」は検索と職場の絞り込みを解除し、全ページから異常や状態未確認の住民を順に表示します。住民または家のクリックでも選択できます。
-- 昼、夕暮れ、夜と端末時刻連動を選択できます。初期は昼です。時刻連動では6時から昼、16時から夕暮れ、19時から夜です。
+- 昼、夕暮れ、夜と端末時刻連動を選択できます。初期は端末時刻連動です。朝5〜7時、夕方17〜19時にかけて明るさが変化します。夜はパネルも暗くなります。
+- 季節連動は端末の月を使い、3〜5月は桜、6〜8月は新緑、9〜11月は紅葉、12〜2月は雪景色です。時間帯と季節は固定もでき、選択をブラウザに保存します。
+- 「環境音」は端末内で川の音と小鳥の声を合成します。夜は川音だけです。起動時は常にOFFです。音量は端末で調整してください。監視の通知とは独立しています。
 - 動きは「ふつう」が初期値です。「ひかえめ」はアニメーションを止め、「にぎやか」は待機時の遊びや仕事中の駆け足などを加えます。選択はブラウザ内に保存します。演出はデータ受信、判定、通知に影響しません。
 - 住民の番号はページ内の一覧と対応します。緑の番号は通常の住民、! は要確認、? は状態未確認、＋は新しく検出した枠またはPodです。屋根の W は Workflow、A は Activity、+数値 はキュー単位の待ち件数です。複数棟の同じ職場で重ねて加算しないでください。
 - 左上の棒グラフは直近40回までの全体の監視枠数またはPod数です。ファイルを開いたときや監視先を変えたときにリセットします。
@@ -19,14 +21,16 @@
 | 編集対象 | ファイル |
 |---|---|
 | ボタン、画面の並び、表示名 | src/index.html |
-| 2つのテーマ、文字サイズ、レイアウト | src/style.css |
+| 時間帯のテーマ、文字サイズ、レイアウト | src/style.css |
 | 状態、色、異常判定 | src/state.js |
 | CSV・JSON 取込、前回との差分、通知 | src/data.js |
 | デモ初期値とサンプル経路 | src/fixtures.js |
 | 集計、一覧、詳細、履歴、Workflow 表示 | src/dashboard.js |
 | 共通の Canvas 描画、座標変換 | src/canvas.js |
-| 地形・家・住民・配置 | src/village.js の villageBase、cottage、citizen、town |
+| 地形・家・住民・配置 | src/village.js の background、cottage、citizen、town |
 | ズームと移動 | src/camera.js |
+| 四季と時刻、花びら、落ち葉、雪 | src/nature.js |
+| 環境音 | src/ambient.js |
 | にぎやかな村の演出 | src/play.js |
 | 操作、デモ増減、自動巡回、WebView2受信 | src/app.js |
 
@@ -36,7 +40,7 @@
 
 - Windows PowerShell では .\Build-HTML.ps1 を実行できます。BAT も同じ処理を呼びます。
 - Node.js 20 以降がある場合は node build-html.cjs でも同じ単体HTMLを作れます。PowerShell を使わずに生成済みの HTML でビルドする場合は dotnet build WebView2/RuntimeWorlds.csproj -p:SkipUiBuild=true を使います。
-- 任意のテストには Node.js と @napi-rs/canvas が必要です。npm install --no-save @napi-rs/canvas の後、node check.cjs --src と node check.cjs でそれぞれ分割版と単体版を検証します。描画結果 day.png、night.png、zoom.png、lively.png、pods.png を作業フォルダに出力します。
+- 任意のテストには Node.js と @napi-rs/canvas が必要です。npm install --no-save @napi-rs/canvas の後、node check.cjs --src と node check.cjs でそれぞれ分割版と単体版を検証します。描画結果 spring.png、summer.png、autumn.png、winter.png、day.png、night.png、zoom.png、lively.png、pods.png を作業フォルダに出力します。
 - 検証環境では Node.js 版で再生成しました。Windows の PowerShell 実行、.NET ビルド、実ブラウザと実サーバーでの動作は未確認です。
 
 ## アプリ概要
@@ -87,7 +91,7 @@ kubectl --context=my-cluster --namespace=default get pods
 
 指定NamespaceのPodsのlist権限が必要です。LabelSelector で app=payments などに絞れます。定期照会方式で、追加・削除は前回との差分です。UID で識別し、Ready条件、コンテナの待機理由、再起動数を表示します。職場の名前は app.kubernetes.io/name、app、管理元の名前、standalone の順に採用します。必ずしも Deployment 名とは一致しません。HPAによる増減と手動増減、ローリング更新などの原因判別は行いません。観測間隔内に作成・削除された短命Podは対象外になる場合があります。Ready は処理実行中を意味しません。
 
-箱庭は表示対象を職場ごとにまとめ、最大3人につき1棟を描画します。12件ずつの表示なので、絞り込みやページ移動でも棟数と場所が変わります。上部の集計は取得全体です。自動巡回は6秒ごとに選択対象を変更します。
+箱庭は表示対象を職場ごとにまとめ、最大3人につき1棟を描画します。12件ずつの表示なので、絞り込みやページ移動でも棟数と場所が変わります。上部の集計は取得全体です。自動巡回は14秒ごとに選択対象を変更します。拡大中は緩やかに移動します。「ひかえめ」では移動アニメーションを省略します。カメラを固定する場合は巡回をOFFにします。
 
 ### ファイル連携と通知
 

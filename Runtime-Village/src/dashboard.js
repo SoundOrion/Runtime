@@ -20,6 +20,7 @@ window.mailFocus = id => !lastError && focusItem(id);
 function render() {
   let k = kind === 'Kubernetes';
   $('attention').disabled=!rows.some(a=>warn(a)||a.state==='UNKNOWN');
+  document.body.classList.toggle('issues',!$('attention').disabled);
   $('badge').textContent = origin;
   $('local').hidden = !!native;
   $('demo').hidden = origin !== 'デモ';

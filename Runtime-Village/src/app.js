@@ -3,7 +3,7 @@
 function draw() {
   hits = [];
   town();
-  if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,'#163e33')
+  if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,skyMode==='night'?'#fff5dc':'#163e33')
 }
 function setMotion(value){
   quiet=value==='quiet';
@@ -17,7 +17,7 @@ try {
   const pref=localStorage.getItem('runtime.village.motion');
   if(['quiet','normal','lively'].includes(pref))setMotion(pref);
 } catch {}
-$('light').onchange=e=>{light=e.target.value;draw()};
+
 $('attention').onclick=()=>{
  const issues=rows.filter(a=>warn(a)||a.state==='UNKNOWN').sort((a,b)=>Number(critical(b))-Number(critical(a)));
  if(issues.length)focusItem(issues[(issues.findIndex(a=>a.id===selected)+1)%issues.length].id)
@@ -149,7 +149,7 @@ let prevTime = 0;
 
 function animate(now) {
   if (now-prevTime >= (quiet ? 1000 : lively ? 25 : 40)) {
-    if(!quiet)time += Math.min(.1,(now-prevTime)/1000);
+    if(!quiet)time += Math.min(.1,(now-prevTime)/1000)*(lively?.86:.62);
     prevTime = now;
     draw()
   }
@@ -172,5 +172,5 @@ setInterval(() => {
     } else selected = shown[i].id;
     render()
   }
-}, 6000);
+}, 14000);
 requestAnimationFrame(animate)

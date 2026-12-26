@@ -304,3 +304,19 @@ footer{line-height:1.7}
 #percent {font:600 13px ui-monospace,monospace;min-width:4ch;text-align:right}
 #motion {font-weight:600;color:var(--accent)}
 #maptools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* 常設モニター用。色は昼夜に合わせて変え、異常は点滅させない。 */
+body{--bg:#e2eadf;--panel:#f8f7ed;--error:#a0362b;--warn:#885508;--muted:#516579;--ok:#246946}
+body.sunset{--panel:#f7edda;--bg:#e9d9c5;--fg:#503f35;--sub:#725a4b;--accent:#844736;--line:#d6c5ab}
+body.night{color-scheme:dark;--bg:#152633;--panel:#203747;--line:#3b5462;--fg:#e0ece9;--accent:#a4dec8;--sub:#b2c8cd;--ink:#152633;--ok:#9cdab3;--warn:#ffd18c;--error:#ffac99;--muted:#c3d5de}
+body.night #badge{background:#373d42;color:#f2d5a3}
+body.night .roof{background:#9ad0ba}
+body.night #attention:not(:disabled){background:#623c36;color:#ffe1bc}
+body.night button:hover,body.night .file:hover{background:#355368;color:#fff}
+body,article,header,aside,section,button,select,input,.file,#detail{transition:background-color 2s,color 2s,border-color 2s}
+button,select,input,.file{transition-duration:.2s}
+body.issues article:last-child{box-shadow:inset 4px 0 var(--error)}
+body.issues article:last-child b{color:var(--error)}
+#group{max-width:min(50vw,360px)}
+#status{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
