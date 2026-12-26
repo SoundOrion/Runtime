@@ -25,7 +25,7 @@ for(let [s,h] of [['spring','day'],['summer','day'],['autumn','sunset'],['winter
  $('season').value=s;$('season').onchange();$('light').value=h;$('light').onchange();assert.equal(season,s);assert.equal(light,h);draw();save(s)
 }
 assert.equal(JSON.stringify(rows),snapshot);
-season='summer';light='day';draw();save('day');setMotion('lively');time=2.4;draw();save('lively');setMotion('normal');light='night';draw();save('night');zoomAt(320,230,2);draw();save('zoom');$('home').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
+season='summer';light='day';draw();save('day');setMotion('lively');time=2.4;draw();save('lively');setMotion('normal');light='night';draw();save('night');simulate('fault');pick(rows[3].id);simulate('fault');save('sleep');simulate('fault');pick(rows[0].id);simulate('fault');save('wake');zoomAt(320,230,2);draw();save('zoom');$('home').onclick();light='day';simulate('add');assert.equal(rows.length,10);simulate('fault');assert(critical(rows[0]));$('attention').onclick();assert(critical(rows.find(a=>a.id===selected)));simulate('remove');assert.equal(rows.length,9);$('kind').value='Kubernetes';reset();simulate('load');assert.equal(rows.length,12);for(const id of arrivals.keys())arrivals.set(id,0);draw();save('pods');simulate('tick');assert(rows.every(x=>x.state==='Ready'));simulate('fault');assert(critical(rows[0]));simulate('fault');assert.equal(rows[0].state,'Ready');for(let i=0;i<9;i++)simulate('add');$('next').onclick();assert.equal(shown.length,9);getData(csv);console.log(lastError,rows.length,kind);assert.equal(kind,'Temporal');assert(!lastError);getData('bad');assert(lastError);console.log('OK')`)
 go(`getData({kind:'PodList',items:[{metadata:{uid:'abc',namespace:'stage',name:'pod-x'},status:{phase:'Running',conditions:[{type:'Ready',status:'False'}]}}]});assert.equal(rows[0].state,'NotReady');getData({kind:'PodList',items:[]});assert.equal(rows.length,0)`)
 let messages=[],receive
 ctx=vm.createContext({document:{body:elem(),getElementById:id=>els.get(id),createElement:n=>n==="canvas"?createCanvas(1,1):elem()},window:{chrome:{webview:{postMessage:m=>messages.push(m),addEventListener:(n,f)=>receive=f}},runtimeAlerts:{NotifyOffline:true,NotifyFailure:true,NotifyRecovery:true}},requestAnimationFrame(){},setInterval(){},location:{hash:'#view=Village&input=Kubernetes&seconds=5'},URLSearchParams,assert,console})
@@ -79,3 +79,12 @@ assert(camera.x>before&&camera.x<0);
 manualCamera();assert(!tour);
 setMotion('quiet');const frozen=time;animate(10000);assert.equal(frozen,time);
 console.log('Seasons, camera easing and quiet mode OK')`)
+go(`
+  const batch=states=>accept({kind:'Kubernetes',ns:'wake',routes:[],at:new Date().toISOString(),items:states.map((state,i)=>({id:'m'+i,name:'pod'+i,state,group:'shop',restarts:0}))});
+  home();batch(['Failed','Ready','NotReady']);
+  assert(!wakeTimes.has('m0'));
+  batch(['Ready','Ready','Ready']);assert(wakeTimes.has('m0'));assert(!wakeTimes.has('m2'));
+  const woke=wakeTimes.get('m0');batch(['Ready','Ready','Ready']);assert.equal(wakeTimes.get('m0'),woke);
+  batch(['Failed','Failed','Failed']);assert(!wakeTimes.has('m0'));
+  batch([]);assert(!wakeTimes.size);console.log('Mixed, outage and recovery OK')
+`)

@@ -59,7 +59,7 @@ $('file').onchange = async e => {
   try {
     let d = parse(await f.text());
     origin = 'ファイル表示';
-    stamp=0;trend=[];events=[];arrivals.clear();old.clear();
+    stamp=0;trend=[];events=[];arrivals.clear();old.clear();wakeTimes.clear();
     accept(d)
   } catch (ex) {
     error(ex.message)

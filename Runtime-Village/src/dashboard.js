@@ -77,8 +77,8 @@ function render() {
   $('list').scrollTop = sc;
   let a = shown.find(x => x.id === selected);
   $('detail').textContent = a ? [a.name, a.group, a.state, a.extra].join('\n'): '表示対象なし';
-  $('legend').textContent = '屋根で住民を選択　｜　! 要確認　? 未確認　＋ 新規　荷物は処理中';
-  if(!k)$('legend').textContent+='　｜　W は Workflow、A は Activity、屋根の +数値 は待ち件数';
+  $('legend').textContent = '屋根で住民を選択　｜　! 要確認　? 未確認　＋ 新規　毛布は障害';
+  if(!k)$('legend').textContent+='　｜　荷物は処理中　W は Workflow、A は Activity、屋根の +数値 は待ち件数';
   $('history').hidden = k;
   if (!k) {
     if (!routes.some(r => r.run === run))run = routes[0]?.run || '';

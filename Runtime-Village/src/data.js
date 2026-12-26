@@ -93,6 +93,9 @@ function parse(raw) {
   }
 }
 
+// 復旧演出は監視枠の状態遷移に限定し、通知とは分離する。
+const wakeTimes=new Map();
+const available=a=>['IDLE','RUNNING','Ready'].includes(a.state)&&!warn(a);
 function accept(d) {
   let t = Date.parse(d.at);
   if (!Number.isFinite(t) || d.items.some(x => !x.id || !x.group || !x.name) || new Set(d.items.map(x => x.id)).size !== d.items.length || !Array.isArray(d.routes) || d.routes.some(r => !Array.isArray(r.steps)))throw Error('識別子・日時・経路を確認してください');
@@ -101,7 +104,7 @@ function accept(d) {
   if (kind !== d.kind || namespace !== d.ns) {
     stamp = 0;
     trend = [];events = [];arrivals.clear();
-    old.clear();
+    old.clear();wakeTimes.clear();
     alerts.clear();
     filter = '';
     page = 0;
@@ -123,6 +126,11 @@ function accept(d) {
   let current = new Map(rows.map(x => [x.id, x]));
   for (let a of rows) {
     let prev = old.get(a.id);
+    if(!prev||!available(a))wakeTimes.delete(a.id);
+    else if(critical(prev)){
+      wakeTimes.set(a.id,now);
+      arrivals.delete(a.id);
+    }
     if (!prev && prior && origin !== 'ファイル表示'){
       arrivals.set(a.id,now);
       messages.push(a.name + ' が参加')
@@ -147,6 +155,7 @@ function accept(d) {
   }
   for (let [id, a] of old)if (!current.has(id)) {
     messages.push(a.name + ' が退出');
+    wakeTimes.delete(id);
     alerts.delete(id)
   }
   for(const id of arrivals.keys())if(!current.has(id))arrivals.delete(id);

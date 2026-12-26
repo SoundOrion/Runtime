@@ -29,7 +29,7 @@ function orchard(lots){
    }
  }
 }
-function roofTiles(roof,num){
+function roofTiles(roof,num,glass){
  const type=num%3;
  c.save();c.translate(0,-53);
  oval(0,0,78,12,'#764d3845');
@@ -49,14 +49,14 @@ function roofTiles(roof,num){
  }
  if(type===1){
    oval(0,-29,17,18,'#8a573e');oval(0,-30,15,15,'#ffeece');
-   oval(0,-30,11,11,nightAmount>.5?'#ffcd71':'#71b9c2');
+   oval(0,-30,11,11,glass);
    line([-11,-30],[11,-30],'#fff4d4',3);line([0,-41],[0,-19],'#fff4d4',3)
  }else if(type===2){
    for(let i=-1;i<=1;i++)flower(i*17,-30+Math.abs(i)*6,5,'#fff6d6')
  }else{
    fill([[-30,0],[0,-36],[30,0]],'#fff0cd');
    for(let d of [-1,1])line([0,-36],[32*d,-1],'#85523d',6);
-   oval(0,-13,8,8,'#a7754e');oval(0,-13,5,5,'#ffe994')
+   oval(0,-13,8,8,'#a7754e');oval(0,-13,5,5,glass)
  }
  if(current==='winter'){
    oval(0,-55,37,8,'#f9fdff');
@@ -68,8 +68,9 @@ function lights(lots){
  if(!nightAmount)return;
  c.save();c.globalAlpha=nightAmount;
  for(let l of lots){
+   if(!l.live)continue;
    glow(l.x,l.y+8,125*l.scale,'#ffbb5769');
-   for(let d of [-1,1])glow(l.x+34*d*l.scale,l.y-27*l.scale,56*l.scale,'#ffc24388');
+   for(let d of [-1,1])if(d===1||!l.partialOut)glow(l.x+34*d*l.scale,l.y-27*l.scale,56*l.scale,'#ffc24388');
    if(lots.length<=6){
      const x=l.x-91,y=l.y+21;
      line([x,y],[x,y-44],'#71493a',5);

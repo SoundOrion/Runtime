@@ -42,7 +42,7 @@ function demoData() {
 function reset() {
   origin = 'デモ';
   events = [];stamp=0;trend=[];arrivals.clear();
-  old.clear();
+  old.clear();wakeTimes.clear();
   filter = '';
   selected = '';
   seq = 0;

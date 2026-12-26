@@ -102,7 +102,7 @@ function plaque(s,x,y,bg,fg,size=16){
   c.textAlign='center';c.textBaseline='middle';c.fillStyle=fg;c.fillText(s,x,y,w-12)
 }
 function cottage(l,dark){
-  const {x,y,items,name}=l,roof=paints[groups.indexOf(name)%paints.length];
+  const {x,y,items,name}=l,roof=l.out?"#515970":paints[groups.indexOf(name)%paints.length];
   c.save();c.translate(x,y);c.scale(l.scale,l.scale);
   oval(10,1,94,24,'#37633f42');
   // 屋根、煙突、木組み、玄関、窓
@@ -110,7 +110,8 @@ function cottage(l,dark){
   box(-54,-65,111,63,3,'#fff0c9');
   fill([[57,-63],[80,-77],[80,-12],[57,3]],'#b99972');
   box(27,-113,17,48,2,'#965d47');box(23,-116,25,7,2,'#eed5a9');
-  roofTiles(roof,groups.indexOf(name));
+  const glass=l.out?'#182238':l.caution?'#d6974d':l.uncertain?'#8195a0':l.live?(dark?'#ffde76':'#ffecab'):'#8ec8cb';
+  roofTiles(roof,groups.indexOf(name),glass);
   if(name.endsWith('Activity')){
     box(-57,-50,114,9,3,'#884f43');
     for(let j=0;j<12;j++)box(-57+9.5*j,-51,9.6,13,3,j%2?roof:'#fff2cf')
@@ -121,14 +122,14 @@ function cottage(l,dark){
   box(-13,-37,26,40,9,'#865e45');box(-10,-34,20,37,7,roof);oval(6,-13,2,2,'#ffe0a1');
   for(let a of [-1,1]){
     let X=34*a;
-    box(X-14,-41,28,26,4,'#956342');box(X-11,-38,22,20,2,dark?'#ffde76':'#8ec8cb');
+    box(X-14,-41,28,26,4,'#956342');box(X-11,-38,22,20,2,l.partialOut&&a===-1?'#182238':glass);
     line([X,-38],[X,-17],'#fdf0d3',2);line([X-10,-28],[X+10,-28],'#fdf0d3',2);
     box(X-17,-15,34,7,2,'#9a6550');
     for(let j=0;j<6;j++)oval(X-13+5*j,-17-j%2*3,3.4,3.4,j%2?'#69a14a':'#ff8b78');
-    if(dark)glow(X,-28,28,'#ffd9756b')
+    if(l.live&&(!l.partialOut||a===1))glow(X,-28,28,'#ffd9756b')
   }
   box(-19,0,38,6,2,'#b48b61');
-  if(items.some(a=>a.state==='RUNNING'))for(let i=0;i<3;i++){
+  if(items.some(a=>a.state==='RUNNING'&&!warn(a)))for(let i=0;i<3;i++){
     let p=(time*.35+i/3)%1;oval(37+23*p,-120-36*p,5+p*7,5+p*7,'rgba(255,250,230,'+(.72-p*.7)+')')
   }
   let wait=items[0].wait;
@@ -155,6 +156,32 @@ function citizen(a,x,y,i,scale,count){
   if(selected===a.id){
     c.strokeStyle='#fffabe';c.lineWidth=4;c.beginPath();c.ellipse(0,0,25,9,0,0,TAU);c.stroke()
   }
+  if(critical(a)){
+    if(count>1)c.scale(.74,.84);
+    // 毛布にくるまって寝息を立てる
+    const breath=Math.sin(time*3+seed%23);
+    c.save();c.translate(-10,-23+breath*1.4);c.rotate(-.30);face(seed,false,true);c.restore();
+    oval(16,-10,26,15+breath,'#444d83');
+    oval(16,-12,25,13+breath,'#8794d5');
+    for(const dx of [4,16,28])oval(dx,-11,2.4,2.4,'#fff2bc');
+    line([-4,-19],[-8,-5],'#fff3dc',7);
+    for(let j=0;j<3;j++){
+      const v=-34-j*12+3*Math.sin(time*2-j);
+      txt(j===2?'Z':'z',18+j*6,v,16+j*3,'#243456');
+      txt(j===2?'Z':'z',17+j*6,v-2,16+j*3,'#fff9e4')
+    }
+  }else{
+  const elapsed=Date.now()-(wakeTimes.get(a.id)??-Infinity);
+  if(!quiet&&elapsed>=0&&elapsed<2400&&available(a)){
+    const t=elapsed/2400, strength=Math.sin(Math.PI*t);
+    c.translate(0,-10*strength*Math.abs(Math.sin(t*2*Math.PI)));
+    for(let d of [-1,1]){
+      const u=d*23,v=-60-21*t;
+      c.save();c.translate(u,v);c.scale(strength,strength);
+      fill([[0,-9],[2,-2],[7,0],[2,2],[0,9],[-2,2],[-7,0],[-2,-2]],'#fff9ad');
+      c.restore()
+    }
+  }
   for(let side of [-1,1])oval(side*6,-4+walk*side*3,5,6,'#503e37');
   if(pose){
     playBall(22,0,pose.ball,seed);
@@ -166,6 +193,7 @@ function citizen(a,x,y,i,scale,count){
   }
   c.translate(0,-Math.abs(walk)*(pose?4:2.6));
   plush(seed,bad,active,coat,pose,walk,moving);
+  }
   c.restore();c.save();c.translate(x,y);c.scale(scale,scale);
   c.translate(0,87);
   box(-10,-83,20,19,9,bad?'#9e402d':a.state==='UNKNOWN'?'#526272':fresh?'#296eac':'#234f41');
@@ -182,6 +210,11 @@ function town(){
     const n=Math.min(cols,lots.length-Math.floor(i/cols)*cols);
     l.x=171+(i%cols+.5)*952/n;
     l.y=levels===1?354:levels===2?245+291*Math.floor(i/cols):158+205*Math.floor(i/cols);
+    l.out=l.items.every(critical);
+    l.live=l.items.some(available);
+    l.partialOut=!l.out&&l.items.some(critical);
+    l.caution=l.items.some(warn);
+    l.uncertain=l.items.some(a=>a.state==='UNKNOWN');
     l.scale=scale
   });
   const amber=nature();
@@ -220,10 +253,10 @@ function town(){
   houseHits=[];
   for(let l of lots){
     cottage(l,dark);
-    if(nightAmount>0){
+    if(nightAmount>0&&l.live){
       c.save();c.translate(l.x,l.y);c.scale(scale,scale);
       c.globalAlpha=nightAmount;
-      for(const X of [-34,34])glow(X,-28,45,'#ffe68d86');
+      for(const X of [-34,34])if(X>0||!l.partialOut)glow(X,-28,45,'#ffe68d86');
       c.restore()
     }
     let bad=l.items.some(warn),unknown=l.items.some(a=>a.state==='UNKNOWN'),sel=l===focus;

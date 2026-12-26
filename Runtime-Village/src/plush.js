@@ -36,7 +36,10 @@ function face(seed,stress,blink){
    if(type===7)oval(d*25,-2,6.5,13,tip);
    oval(d*16,6,5.2,2.9,'#f18978ab');
    if(stress)line([d*7,-9],[d*14,-6],ink,2.4);
-   if(blink)line([d*8,0],[d*14,0],ink,2);
+   if(blink){
+     c.strokeStyle=type===2?'#fff2db':ink;c.lineWidth=2.3;c.beginPath();
+     c.moveTo(d*7,0);c.quadraticCurveTo(d*11,4,d*15,0);c.stroke()
+   }
    else{
      oval(d*11,0,3.6,4.8,type===2?'#211b25':ink);
      oval(d*11-1,-1.8,1.35,1.55,'#fff')
@@ -57,11 +60,11 @@ function portrait(a){
  const pic=document.createElement('canvas');
  if(!pic.getContext||!pic.toDataURL)return null;
  pic.width=pic.height=80;pic.className='portrait';
- const seed=hash(a.id),key=species(seed);
+ const seed=hash(a.id),key=species(seed)+(critical(a)?8:warn(a)?16:0);
  if(!portraitCache.has(key)){
    const ctx=pic.getContext('2d');
-   paintWith(ctx,()=>{c.translate(40,46);c.scale(1.29,1.29);face(seed,false,false)});
-   if(portraitCache.size<8)portraitCache.set(key,pic)
+   paintWith(ctx,()=>{c.translate(40,46);c.scale(1.29,1.29);face(seed,warn(a)&&!critical(a),critical(a))});
+   if(portraitCache.size<24)portraitCache.set(key,pic)
  }else pic.getContext('2d').drawImage(portraitCache.get(key),0,0);
  return pic
 }
