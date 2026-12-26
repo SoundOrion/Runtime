@@ -44,31 +44,11 @@ internal record Settings(int IntervalSeconds, int TimeoutMs, int FailuresToDown,
         if (s.TimeoutMs is < 100 or > 10000 ||
             s.FailuresToDown is < 1 or > 10 || s.Targets is not { Length: >= 1 and <= 64 })
             throw new InvalidDataException("周期 2～60秒、タイムアウト 100～10000ms、障害判定 1～10回、対象 1～64台");
-
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        for (int i = 0; i < s.Targets.Length; i++)
-        {
-            var t = s.Targets[i];
-
-            if (t == null || Uri.CheckHostName(t.Address) == UriHostNameType.Unknown)
-                throw new InvalidDataException(
-                    "Name の形式・重複または Address を確認してください");
-
-            if (string.Equals(t.Address, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                (IPAddress.TryParse(t.Address, out var ip) && IPAddress.IsLoopback(ip)))
-            {
-                t = t with { Name = Environment.MachineName };
-            }
-
-            if (!Regex.IsMatch(t.Name ?? "", @"\A[\p{L}\p{N}_][\p{L}\p{N}_.:-]{0,63}\z") ||
-                !names.Add(t.Name))
-                throw new InvalidDataException(
-                    "Name の形式・重複または Address を確認してください");
-
-            s.Targets[i] = t;
-        }
-
+        foreach (var t in s.Targets)
+            if (t == null || !Regex.IsMatch(t.Name ?? "", @"\A[\p{L}\p{N}_][\p{L}\p{N}_.:-]{0,63}\z") ||
+                !names.Add(t.Name) || Uri.CheckHostName(t.Address) == UriHostNameType.Unknown)
+                throw new InvalidDataException("Name の形式・重複または Address を確認してください");
         return s;
     }
 }
