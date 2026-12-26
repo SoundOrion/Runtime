@@ -1,0 +1,7 @@
+time,host,parent,cpu,memory,queue,latency,errors,mbps,status,failures
+2026-12-26T00:00:00Z,WEB-01,,,,,3,,,up,0
+2026-12-26T00:00:00Z,DB-01,,,,,6,,,up,0
+2026-12-26T00:00:00Z,NAS-01,,,,,,,,warn,1
+2026-12-26T00:00:00Z,VPN-01,,,,,18,,,up,0
+2026-12-26T00:00:00Z,MAIL-01,,,,,,,,down,3
+2026-12-26T00:00:00Z,BACKUP-01,,,,,8,,,up,0
