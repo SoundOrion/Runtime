@@ -1,3 +1,120 @@
+// Closed polar spline sampled at equal travel distances (1 sample per 5 m).
+function makeRoute(code){
+ let seed=code
+ const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+ const phases=Array.from({length:8},()=>rand()*2*PI)
+ const aspect=.55+.31*rand(),direction=rand()<.5?-1:1
+ const amp=[.1+.14*rand(),.08+.09*rand(),.04+.07*rand(),.025+.042*rand()]
+ const raw=[],lengths=[0]
+ for(let i=0;i<=1280;i++){
+  const t=direction*i*PI/640
+  let radius=1
+  for(let j=0;j<4;j++)radius+=amp[j]*cos((j+2)*t+phases[j])
+  const x=radius*cos(t),y=aspect*radius*sin(t)
+  if(i)lengths.push(lengths[i-1]+Math.hypot(x-raw[i-1][0],y-raw[i-1][1]))
+  raw.push([x,y])
+ }
+ const path=[]
+ for(let i=0,j=1;i<320;i++){
+  let s=i*lengths[1280]/320
+  while(lengths[j]<s)j++
+  let f=(s-lengths[j-1])/(lengths[j]-lengths[j-1])
+  path.push(raw[j].map((x,k)=>raw[j-1][k]*(1-f)+x*f))
+ }
+ function at(i){return path[(i+320)%320]}
+ const angles=path.map(([x,y],i)=>{
+  const [a,b]=at(i-6),[u,v]=at(i+6)
+  return Math.atan2((x-a)*(v-y)-(y-b)*(u-x),(x-a)*(u-x)+(y-b)*(v-y))
+ })
+ const turns=angles.map((_,i)=>{
+  let sum=0
+  for(let j=-9;j<=9;j++)sum+=(10-abs(j))*angles[(320+i+j)%320]
+  return Math.tanh(sum*.041)
+ })
+ let start=0
+ for(let i=1;i<320;i++)if(abs(turns[i])<abs(turns[start]))start=i
+ const hills=path.map((_,i)=>.64*sin(i*PI/80+phases[4])+.36*sin(i*PI/32+phases[5]))
+ function sample(table,d){
+  let t=((d/5+start)%320+320)%320,i=floor(t)
+  return table[i]+(table[(i+1)%320]-table[i])*(t-i)
+ }
+ const bend=d=>sample(turns,d),hill=d=>sample(hills,d)
+ const ramps=[]
+ for(let n=0,count=1+floor(rand()*3);n<count;n++){
+  let best=Infinity
+  for(let j=0;j<32;j++){
+   let d=round((210+n*1300/count+rand()*(1300/count-210))/5)*5
+   let score=abs(bend(d))+abs(bend(d+40))+abs(bend(d+85))
+   if(score<best){best=score;ramps[n]=d}
+  }
+ }
+ function ramp(d){return min(...ramps.map(x=>((x-d)%1600+1600)%1600))}
+ function lift(d){
+  for(const x of ramps){
+   const u=(((d-x)%1600+1600)%1600)/88
+   if(u<=1)return 4*u*(1-u)
+  }
+  return 0
+ }
+ const xs=path.map(p=>p[0]),ys=path.map(p=>p[1])
+ const cx=(min(...xs)+max(...xs))/2,cy=(min(...ys)+max(...ys))/2
+ const scale=min(128/(max(...xs)-min(...xs)),86/(max(...ys)-min(...ys)))
+ return {code,bend,hill,ramps,ramp,lift,point:d=>[(sample(xs,d)-cx)*scale,(sample(ys,d)-cy)*scale]}
+}
+// Auto uses a fresh seed for each heat; pin reproduces exactly the same 1.6 km circuit.
+function routeNumber(previous){
+ const code=100000+floor(Math.random()*900000)
+ return code===previous?(previous===999999?100000:previous+1):code
+}
+const routePrefKey='sr.route.v1'
+let routeMode='auto',route=makeRoute(routeNumber()),routeUsed=false
+try{
+ const pref=JSON.parse(localStorage.getItem(routePrefKey))
+ if(pref?.mode==='pin'&&/^[1-9]\d{5}$/.test(pref.code)){
+  routeMode='pin';route=makeRoute(+pref.code)
+ }else if(pref?.mode==='classic'){
+  routeMode='classic';route=null
+ }
+}catch{}
+function nextRaceRoute(){
+ if(routeMode==='auto'&&routeUsed)route=makeRoute(routeNumber(route?.code))
+ routeUsed=true
+}
+function routePreview(){
+ const a=$('routeMap'),p=a.getContext('2d'),mode=$('routeMode').value,code=$('routeCode').value
+ $('routeCode').disabled=mode==='classic'
+ p.clearRect(0,0,a.width,a.height)
+ if(mode!=='classic'&&!/^[1-9]\d{5}$/.test(code)){
+  $('routeCode').setAttribute('aria-invalid','true');return
+ }
+ $('routeCode').removeAttribute('aria-invalid')
+ const r=mode==='classic'?null:makeRoute(+code)
+ p.beginPath()
+ if(r){
+  for(let i=0;i<=320;i++){let [x,y]=r.point(i*5);p.lineTo(80+x,52+y)}
+  p.closePath()
+ }else p.ellipse(80,52,64,43,0,0,2*PI)
+ p.strokeStyle='#66efd2';p.lineWidth=4;p.stroke()
+ if(r)for(const d of [0,...r.ramps]){
+  let [x,y]=r.point(d);p.fillStyle=d?'#ffba50':'#fff';p.fillRect(x+76,y+48,8,8)
+ }
+}
+function editRoute(){
+ $('routeMode').value=routeMode
+ $('routeCode').value=String(routeMode==='auto'&&routeUsed?routeNumber(route?.code):route?.code||routeNumber())
+ routePreview()
+}
+$('routeMode').onchange=routePreview
+$('routeCode').oninput=()=>{$('routeMode').value='pin';routePreview()}
+$('shuffleRoute').onclick=()=>{$('routeCode').value=String(routeNumber(+$('routeCode').value));if($('routeMode').value==='classic')$('routeMode').value='auto';routePreview()}
+function commitRoute(){
+ const mode=$('routeMode').value,code=$('routeCode').value
+ if(mode!=='classic'&&!/^[1-9]\d{5}$/.test(code)){alert('コース番号は100000〜999999で指定してください');$('routeCode').focus();return false}
+ routeMode=mode;route=mode==='classic'?null:makeRoute(+code);routeUsed=false
+ try{localStorage.setItem(routePrefKey,JSON.stringify({mode,code}))}catch{}
+ return true
+}
+editRoute()
 let turn=0,motion=1,delta=.016
 $('motion').onchange=e=>motion=[1,.42,0][e.target.selectedIndex]
 const noise=rnd,tau=2*PI,clamp=cl
@@ -198,9 +315,9 @@ function highway(hz,lanes,cam=null){
    const z=cam.depth*(1/max(.0001,t)-1)
    const r=W*(.006+cam.width*t)
    const sweep=(1-t)**2*(.32+.68*z/(z+24))
-   const bend=turn*.28+cam.power*.076*(sin(road*.023+z*.013)-sin(road*.023))*min(1,t*12)
+   const bend=route?motion*(.15*route.bend(road)+.16*route.bend(road+cl(z,0,110))):turn*.28+cam.power*.076*(sin(road*.023+z*.013)-sin(road*.023))*min(1,t*12)
    const x=W*.5+W*bend*sweep-r*cam.lane
-   const rise=H*.079*cam.power*sin(road*.022+min(z,110)*.016)*4*t*(1-t)
+   const rise=H*.079*cam.power*(route?route.hill(road+min(z,110)):sin(road*.022+min(z,110)*.016))*4*t*(1-t)
    return {x,y:hz+L*t+rise,r,t}
   }
   const x=W/2+drift*(1-t)**2
@@ -317,11 +434,16 @@ function raceHUD(arr,v){
  c.restore()
  if(W<690||H<520)return
  c.save();c.translate(94,145);c.scale(.85,.85)
- function point(d){let r=2*PI*d/1600;return [60*cos(r)+10*sin(3*r),34*sin(r)+11*sin(2*r)+8*cos(3*r)]}
+ function point(d){if(route)return route.point(d);let r=2*PI*d/1600;return [60*cos(r)+10*sin(3*r),34*sin(r)+11*sin(2*r)+8*cos(3*r)]}
  c.beginPath()
  for(let i=0;i<=160;i++)c.lineTo(...point(i*10))
  c.closePath()
  for(const [w,color] of [[9,'#071327ae'],[4,'#f5fbff']]){c.strokeStyle=color;c.lineWidth=w;c.stroke()}
+ if(route){
+  for(let d of route.ramps)oval(...point(d),4,4,'#ffae38')
+  oval(...point(0),4,4,'#64ffe5')
+  text('CIRCUIT  '+route.code,0,68,14,'#fff')
+ }
  for(let a of arr)oval(...point(a.d),3,3,paint[a.l])
  oval(...point(v.d),7,7,'#0b1827');oval(...point(v.d),5,5,'#deff36')
  c.restore()
