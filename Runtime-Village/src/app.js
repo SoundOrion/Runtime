@@ -1,0 +1,166 @@
+// 画面切替、操作イベント、デモの増減、描画ループと WebView2 受信
+'use strict';
+function draw() {
+  hits = [];
+  town();
+  if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,'#163e33')
+}
+cv.onclick=e=>{
+  const b=cv.getBoundingClientRect(), x=(e.clientX-b.left)*1200/b.width,y=(e.clientY-b.top)*680/b.height;
+  const hit=hits.slice().reverse().find(h=>Math.abs(h.x-x)<h.w && Math.abs(h.y-y)<h.h);
+  if(hit)pick(hit.id)
+};
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'全景':'拡大';draw()};
+$('quiet').onclick=()=>{quiet=!quiet;$('quiet').textContent=quiet?'動きを戻す':'動きを控える';draw()};
+$('light').onchange=e=>{light=e.target.value;draw()};
+$('attention').onclick=()=>{
+ const issues=rows.filter(a=>warn(a)||a.state==='UNKNOWN').sort((a,b)=>Number(critical(b))-Number(critical(a)));
+ if(issues.length)focusItem(issues[(issues.findIndex(a=>a.id===selected)+1)%issues.length].id)
+};
+$('group').onchange = e => {
+  filter = e.target.value;
+  page = 0;
+  render()
+};
+$('search').oninput = () => {
+  page = 0;
+  render()
+};
+$('prev').onclick = () => {
+  page--;
+  render()
+};
+$('next').onclick = () => {
+  page++;
+  render()
+};
+$('tour').onclick = () => {
+  tour = !tour;
+  render()
+};
+$('runs').onchange = e => {
+  run = e.target.value;
+  render()
+};
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen(): document.documentElement.requestFullscreen();
+$('file').onchange = async e => {
+  let f = e.target.files[0];
+  if (!f)return;
+  try {
+    let d = parse(await f.text());
+    origin = 'ファイル表示';
+    stamp=0;trend=[];events=[];arrivals.clear();old.clear();
+    accept(d)
+  } catch (ex) {
+    error(ex.message)
+  }
+  e.target.value = ''
+};
+$('kind').onchange = $('reset').onclick = $('example').onclick = reset;
+
+function simulate(op) {
+  if (origin !== 'デモ')return;
+  let items = rows.map(x => ( {...x})), a = items.find(x => x.id === selected), k = kind === 'Kubernetes';
+  if (op === 'add') {
+    let id = 'extra-' + (++seq);
+    items.push( {
+      id,
+      name: id,
+      state: k ? 'Pending': 'IDLE',
+      group: a?.group || groups[0] || 'default',
+      extra: '増設デモ',
+      restarts: 0,
+      wait: a?.wait ?? 0
+    })
+  }
+  if (op === 'remove')items = items.filter(x => x !== a);
+  if (op === 'fault' && a) {
+    a.state = critical(a) ? (k ? 'Ready': 'IDLE'): (k ? 'CrashLoopBackOff': 'OFFLINE');
+    if (k && critical(a)) {
+      a.restarts++;
+      a.extra = 'デモ / 再起動 ' + a.restarts + ' 回'
+    } else a.extra = 'デモ / ' + a.state
+  }
+  if (op === 'load' && k)for (let i = 0; i < 3; i++) {
+    let id = 'pod-' + (++seq);
+    items.push( {
+      id,
+      name: id,
+      state: 'Pending',
+      group: a?.group || 'default',
+      extra: '増設準備',
+      restarts: 0
+    })
+  }
+  for (let b of items) {
+    if (op === 'tick' && b.state === 'Pending') {
+      b.state = 'Ready';
+      b.extra = '準備完了'
+    }
+    if (!k && !critical(b)) {
+      b.extra = 'デモ / ' + b.group;
+      if (op === 'load') {
+        b.wait = 60;
+        b.state = 'RUNNING'
+      }
+      if (op === 'tick') {
+        b.wait = Math.max(0, b.wait-4);
+        b.state = Math.random() > .55 ? 'RUNNING': 'IDLE'
+      }
+    }
+  }
+  if (!k && op === 'tick' && routes[0]) {
+    let r = routes[0], i = (++demoTick)%5;
+    r.state = i === 4 ? 'Completed': 'Running';
+    r.steps.forEach((x, n) => x.state = i > n ? 'ActivityTaskCompleted': i === n ? 'Started': 'Scheduled')
+  }
+  accept( {items, kind, ns: namespace, routes, at: new Date().toISOString()})
+}
+for (let op of ['add', 'remove', 'fault', 'load'])$(op).onclick = () => simulate(op);
+let auto = false, up = true;
+$('auto').onclick = () => {
+  auto = !auto;
+  $('auto').textContent = auto ? '自動増減 ON': '自動増減 OFF';
+  $('auto').classList.toggle('on', auto)
+};
+setInterval(() => {
+  if (auto && origin === 'デモ') {
+    if (rows.length >= 12)up = false;
+    if (rows.length <= 4)up = true;
+    if (!up) {
+      filter = '';
+      $('search').value = '';
+      selected = rows.at(-1).id
+    }
+    simulate(up ? 'add': 'remove')
+  }
+}, 3500);
+let prevTime = 0;
+
+function animate(now) {
+  if (now-prevTime >= (quiet ? 1000 : 40)) {
+    if(!quiet)time += Math.min(.1,(now-prevTime)/1000);
+    prevTime = now;
+    draw()
+  }
+  requestAnimationFrame(animate)
+}
+if (native) {
+  render();
+  bridge.addEventListener('message', e => getData(e.data))
+} else reset();
+setInterval(() => simulate('tick'), 4500);
+setInterval(() => {
+  if (native && Date.now()-last > Math.max(period*3000, 90000) && last && !lastError)error('データ更新停止　前回表示を保持')
+}, 2000);
+setInterval(() => {
+  if (tour && shown.length) {
+    let i = shown.findIndex(x => x.id === selected) + 1;
+    if (i >= shown.length) {
+      page = $('next').disabled ? 0: page + 1;
+      selected = ''
+    } else selected = shown[i].id;
+    render()
+  }
+}, 6000);
+requestAnimationFrame(animate)
