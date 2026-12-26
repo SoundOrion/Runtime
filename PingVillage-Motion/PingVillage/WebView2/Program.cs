@@ -96,6 +96,9 @@ internal static class Program
                 {
                     ready = e.IsSuccess && web.Source == page;
                     if (!ready) { status.Text = "画面の読み込み失敗"; return; }
+                    if (settings.Mode == "Ping")
+                        web.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(
+                            new { targets = settings.Targets }));
                     if (!started && worker != null) { started = true; _ = Task.Run(() => worker.StartAsync(CancellationToken.None)); }
                 };
                 web.Source = page;

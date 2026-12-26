@@ -83,5 +83,6 @@ function render() {
   $('join').disabled=rows.length>=64;
   $('leave').disabled=!a||rows.length<=1;
   $('load').disabled=!a||critical(a);
+  renderMonitor();
   draw()
 }

@@ -501,3 +501,50 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 #growthBox{background:var(--shelf);padding:10px 13px;border-radius:16px;margin:10px 0;font-size:12px;line-height:1.7}
 #growthBox strong{font:700 14px var(--village)}
+/* 監視一覧も村の昼夜パレットと書体を共有 */
+.switcher{display:inline-flex;gap:3px;padding:4px;background:var(--shelf);border:1px solid var(--line);border-radius:24px}
+.switcher button{min-width:65px;background:transparent;padding:5px 16px}
+.switcher button[aria-pressed=true]{background:var(--accent);color:var(--ink);box-shadow:0 2px 3px var(--depth)}
+#monitor{font:700 14px/1.5 var(--village);font-variant-numeric:tabular-nums}
+#monitor .filters{padding:15px 20px;gap:10px}
+.filters h3{margin:0;font-size:18px}
+#matchCount{margin-right:auto}
+#query{width:min(256px,100%);cursor:text;font:500 14px var(--village)}
+#query::placeholder{color:var(--sub)}
+.sheet{overflow:auto;max-height:max(290px,calc(100dvh - 300px));scrollbar-color:var(--line) transparent}
+#monitor table{width:100%;border-spacing:0;text-align:left;white-space:nowrap}
+#monitor th{position:sticky;top:0;background:var(--shelf);font-size:13px;color:var(--sub);z-index:1}
+#monitor :is(td,th){padding:9px 14px;border-bottom:1px solid var(--line)}
+#monitor :is(td,th):first-child{padding-left:20px}
+#monitor :is(td,th):is(:nth-child(3),:nth-child(4)){text-align:right}
+#monitor tr.selectedHost{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+#monitor tr.selectedHost td:first-child{box-shadow:inset 4px 0 var(--accent)}
+#monitor tbody tr:hover{background:var(--shelf)}
+#monitor button.host{display:flex;align-items:center;gap:11px;text-align:left;padding:0;background:transparent;border:0;font-size:15px;color:var(--fg)}
+#monitor .host span{white-space:normal;overflow-wrap:anywhere;max-width:25ch}
+#monitor .host small{display:block;font:500 12px/1.5 var(--village)}
+#monitor .host:hover span{text-decoration:underline}
+.host .portrait{flex:none;width:35px;height:35px;background:#f7e7c7;border-radius:50%}
+#monitor .pill{display:inline-block;padding:4px 12px;border-radius:24px;background:color-mix(in srgb,currentColor 11%,transparent);font-size:13px}
+#monitor .up{color:var(--ok)}
+#monitor .down{color:var(--error)}
+#monitor .warn{color:var(--warn)}
+#monitor .UNKNOWN{color:var(--muted)}
+.trace{display:flex;justify-content:flex-end;align-items:center;gap:2px;width:168px;height:22px;background:repeating-linear-gradient(90deg,var(--line) 0 5px, transparent 5px 7px) center/100% 3px no-repeat}
+.trace i{display:block;width:5px;height:16px;border-radius:3px;background:currentColor;margin-right:0}
+.trace i:last-child{margin-right:2px}
+.trace i.down{height:22px}
+.trace i.warn{height:11px}
+.trace i.UNKNOWN{height:6px}
+#monitor footer{padding:12px 20px;gap:15px;justify-content:flex-start}
+#monitor footer small{margin-left:auto}
+#monitor #demo{padding:10px 18px;border-top:1px solid var(--line)}
+#noHosts{padding:30px;text-align:center;color:var(--sub)}
+@media(max-width:800px){
+ #monitor .filters{padding:10px;gap:6px}
+ #query{width:100%;order:3}
+ #monitor :is(td,th),#monitor :is(td,th):first-child{padding:7px}
+ #monitor .host span{max-width:15ch}
+ .switcher button{min-width:38px;padding:5px 9px}
+ #monitor footer{gap:7px}
+}

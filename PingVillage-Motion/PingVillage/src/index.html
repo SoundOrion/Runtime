@@ -9,6 +9,10 @@
 <body>
   <header>
     <h1><canvas id="mascot" width="100" height="100" aria-hidden="true"></canvas>Ping <em>Village</em></h1>
+    <div class="switcher" role="group" aria-label="画面切替">
+      <button id="mapMode" aria-pressed="true">村</button>
+      <button id="tableMode" aria-pressed="false">監視一覧</button>
+    </div>
     <span id="badge"></span><strong id="scope"></strong>
     <small id="status"></small>
     <details id="prefs">
@@ -39,7 +43,31 @@
     </div>
     <div class="stats" id="stats">
     </div>
-    <div class="layout">
+    <section id="monitor" hidden>
+      <div class="row filters">
+        <h3>死活監視</h3><small id="matchCount"></small>
+        <input id="query" type="search" placeholder="ホスト名・アドレスで検索" aria-label="ホスト名・アドレスで検索">
+        <select id="condition" aria-label="状態で絞り込み">
+          <option value="">すべての状態</option><option value="issues">要確認のみ</option>
+          <option value="down">応答なし</option><option value="warn">再確認中</option>
+          <option value="UNKNOWN">不明</option><option value="up">応答あり</option>
+        </select>
+        <select id="order" aria-label="並び順">
+          <option value="priority">要確認を優先</option><option value="name">ホスト名順</option>
+          <option value="latency">応答時間が長い順</option><option value="count">連続失敗が多い順</option>
+          <option value="original">登録順</option>
+        </select>
+      </div>
+      <div class="sheet">
+        <table aria-label="PING 監視一覧"><thead><tr>
+          <th>ホスト名</th><th>状態</th><th>応答時間</th><th>連続失敗</th><th>直近24回　→ 最新</th><th>最終応答</th><th>地図</th>
+        </tr></thead><tbody id="hosts"></tbody></table>
+        <p id="noHosts" hidden></p>
+      </div>
+      <footer><span>履歴</span><span class="up">● 応答あり</span><span class="warn">▲ 再確認中</span><span class="down">× 応答なし</span><span class="UNKNOWN">？ 不明</span><small>最終応答は画面を開いてからの記録です。</small></footer>
+      <div id="demoTable"></div>
+    </section>
+    <div class="layout" id="mapLayout">
       <div>
         <section id="village">
           <nav>
@@ -57,8 +85,8 @@
           </div><div id="maptools"><span id="percent" title="ホイールで拡大縮小、ドラッグで移動">100%</span><footer id="legend"></footer></div>
         </section>
         
-        <div class="row" id="demo">
-          <small>選択した家で試す</small>
+        <div id="demoMap"></div><div class="row" id="demo">
+          <small><span id="demoTarget">選択した家で試す</span></small>
           <button id="fault">通信断 / 復旧</button>
           <button id="load">1回失敗</button>
           <button id="heal">全台復旧</button>
@@ -94,6 +122,7 @@
   <script src="village.js"></script>
   <script src="nature.js"></script>
   <script src="ambient.js"></script>
+  <script src="monitor.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

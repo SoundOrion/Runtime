@@ -34,6 +34,7 @@ function accept({at,items}){
       note(a.name+'　'+(back?'通信復旧・おはよう！':label[before.state]+' → '+label[a.state]))
     }
   }
+  recordSamples(items,at);
   rows=items;
   const current=new Map(rows.map(a=>[a.id,a]));
   observeLife(now,old.size>0,current);
@@ -45,6 +46,7 @@ function accept({at,items}){
   error('');render()
 }
 function startView(source,data){
+  samples.clear();$('query').value=$('condition').value='';
   origin=source;page=0;selected=filter=$('search').value='';
   events=[];trend=[];arrivals.clear();old.clear();stamp=0;
   tour=false;camera.scale=1;placeCamera(0,0);

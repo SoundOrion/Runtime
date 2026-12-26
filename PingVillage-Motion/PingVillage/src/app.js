@@ -1,6 +1,7 @@
 // 画面切替、操作イベント、デモの増減、描画ループと WebView2 受信
 'use strict';
 function draw() {
+  if(tableModeActive){nature();return}
   hits = [];
   town();
   if (!shown.length)txt(stamp ? '表示対象なし':'データ取得待ち',600,340,24,skyMode==='night'?'#fff5dc':'#163e33')
@@ -77,16 +78,14 @@ function demoChange(op){
   accept({at:Date.now(),items})
 }
 for(const op of ['join','leave','heal'])$(op).onclick=()=>demoChange(op);
+// 実測には干渉せず、デモでも履歴を一定周期で進める。
 setInterval(()=>{
-  if(origin==='デモ'&&rows.every(available)){
-    stamp=Date.now();observeLife(stamp,true,old);
-    $("status").textContent='観測 '+new Date(stamp).toLocaleString('ja-JP')
-  }
-},1000);
+  if(origin==='デモ')accept({at:Date.now(),items:rows})
+},5000);
 let prevTime = 0;
 
 function animate(now) {
-  if (now-prevTime >= (quiet ? 1000 : lively ? 25 : 40)) {
+  if (now-prevTime >= (tableModeActive || quiet ? 1000 : lively ? 25 : 40)) {
     if(!quiet)time += Math.min(.1,(now-prevTime)/1000)*(lively?.86:.62);
     prevTime = now;
     draw()
@@ -95,14 +94,19 @@ function animate(now) {
 }
 if (native) {
   render();
-  bridge.addEventListener('message', e => getData(e.data))
+  bridge.addEventListener('message', e => {
+    if(Array.isArray(e.data?.targets)){
+      addresses=new Map(e.data.targets.map(t=>[t.Name,t.Address]));
+      renderMonitor()
+    }else getData(e.data)
+  })
 } else initialView();
 if(native && args.get('input')!=='Manual'){
   last=Date.now();
   setInterval(checkFreshness,1000)
 }
 setInterval(() => {
-  if (tour && shown.length) {
+  if (!tableModeActive && tour && shown.length) {
     let i = shown.findIndex(x => x.id === selected) + 1;
     if (i >= shown.length) {
       page = $('next').disabled ? 0: page + 1;
