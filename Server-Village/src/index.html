@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ping Village</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><canvas id="mascot" width="100" height="100" aria-hidden="true"></canvas>Ping <em>Village</em></h1>
+    <span id="badge"></span><strong id="scope"></strong>
+    <small id="status"></small>
+    <details id="prefs">
+      <summary>村の設定</summary>
+      <section class="popup">
+        <h3>季節と暮らし</h3>
+    <div class="row">
+      <select id="season" aria-label="季節"><option value="auto">季節連動</option><option value="spring">春・桜</option><option value="summer">夏・新緑</option><option value="autumn">秋・紅葉</option><option value="winter">冬・雪景色</option></select>
+      <select id="light" aria-label="時間帯"><option value="auto">時刻連動</option><option value="day">昼</option><option value="sunset">夕暮れ</option><option value="night">夜</option></select>
+      <label>動き <select id="motion"><option value="quiet">ひかえめ</option><option value="normal" selected>ふつう</option><option value="lively">にぎやか</option></select></label>
+    </div>
+    <div class="row">
+      <button id="sound">環境音 OFF</button>
+      </div>
+      
+      <div class="row" id="local">
+        
+        <label class="file">PING CSV を開く<input id="file" type="file" accept=".csv" hidden></label>
+        <button id="example">デモに戻る</button>
+      </div>
+      <button id="full">全画面</button>
+      </section>
+    </details>
+  </header>
+  <main>
+    <div id="warning" hidden>
+    </div>
+    <div class="stats" id="stats">
+    </div>
+    <div class="layout">
+      <div>
+        <section id="village">
+          <nav>
+            <div class="row">
+              <select id="group" aria-label="表示対象">
+              </select>
+              <button id="prev">‹</button>
+              <small id="page"></small>
+              <button id="next">›</button>
+            </div>
+            <div class="row actions"><button id="attention">要確認へ</button><button id="tour">自動巡回 OFF</button><button id="home">全景に戻る</button></div>
+          </nav>
+          <div class="scene">
+          <canvas tabindex="0" aria-keyshortcuts="+ - 0" aria-label="PINGの応答状況" width="1200" height="680" id="view"></canvas>
+          </div><div id="maptools"><span id="percent" title="ホイールで拡大縮小、ドラッグで移動">100%</span><footer id="legend"></footer></div>
+        </section>
+        
+        <div class="row" id="demo">
+          <small>選択した家で試す</small>
+          <button id="fault">通信断 / 復旧</button>
+          <button id="load">1回失敗</button>
+          <button id="reset">リセット</button>
+        </div>
+      </div>
+      <aside>
+        <div class="row roster"><h3>住民名簿</h3><small id="inspect"></small></div>
+        <input id="search" placeholder="ホスト名・状態で検索">
+        <div id="list" class="scroll">
+        </div>
+        <div id="detail">
+        </div>
+        <h3>村のできごと</h3>
+        <div id="log" class="scroll">
+        </div>
+      </aside>
+    </div>
+  </main>
+  <!-- 読込順は単体版の結合順と共通です。 -->
+  <script src="state.js"></script>
+  <script src="data.js"></script>
+
+  <script src="dashboard.js"></script>
+  <script src="canvas.js"></script>
+  <script src="camera.js"></script>
+  <script src="play.js"></script>
+  <script src="plush.js"></script>
+  <script src="garden.js"></script>
+  <script src="village.js"></script>
+  <script src="nature.js"></script>
+  <script src="ambient.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
