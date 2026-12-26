@@ -54,6 +54,7 @@ function setupLaunch(){
  listModels();preview()
  $('garage').onclick=()=>{editRoute();$('runMode').selectedIndex=tour?1:0;healthySince=null;$('launch').hidden=false;preview()};$('startRace').onclick=()=>{if(!commitRoute())return;const old=[group,policy,model].join();scene=$('launchScene').selectedIndex;sideStyle=$('sideStyle').selectedIndex;group=groups[$('launchGroup').selectedIndex];policy=$('launchPolicy').selectedIndex;model=models.indexOf(models.filter(m=>m.kind===group)[$('launchModel').selectedIndex])+1;if(old!==[group,policy,model].join()){choices.clear();assignments.clear()};$('scene').selectedIndex=scene;$('model').selectedIndex=model;$('individual').selectedIndex=choices.get(selected)||0;$('launch').hidden=true;
  let n=$('runMode').selectedIndex
+ showBoard(n===3)
  stopTour();switchTo(0)
  if(n===1)$('tour').click()
  if(n===2)enterRace()

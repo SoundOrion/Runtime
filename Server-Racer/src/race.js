@@ -33,7 +33,7 @@ function watchRace(){
  if(race&&(hazard||race.auto&&(!autoRace||!live||all().some(level)))){
  leaveRace(hazard&&bad?bad.host:null,true)
  }
- let eligible=autoRace&&live&&!invalid&&!all().some(level)&&$('launch').hidden&&!$('config').open
+ let eligible=!boardOpen&&autoRace&&live&&!invalid&&!all().some(level)&&$('launch').hidden&&!$('config').open
  if(!eligible)healthySince=null
  else if(!race){
  if(healthySince===null)healthySince=now

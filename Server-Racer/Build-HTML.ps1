@@ -30,5 +30,6 @@ $catalog = foreach ($kind in 'gt','jet','cars','sky','background') {
 if (!($catalog -match '^(gt|jet|cars)\|') -or !($catalog -match '^(sky|background)\|')) { throw 'Provide at least one vehicle and one background.' }
 $app=(Read-SourceText 'src/app.js').Replace('/*ASSET_JS*/',(Read-SourceText 'src/assets.js')).Replace('/*TRACK_JS*/',(Read-SourceText 'src/track.js'))
 $app=$app.Replace('/*RACE_JS*/',(Read-SourceText 'src/race.js'))
+$app=$app.Replace('/*BOARD_JS*/',(Read-SourceText 'src/board.js'))
 $html=(Read-SourceText 'src/index.html').Replace('__BUNDLE__',$bundle).Replace('__DATA__',$demo).Replace('/*APP*/',$app).Replace('__ASSETS__',($catalog -join "`n"))
 [IO.File]::WriteAllText((Join-Path $dest 'index.html'),$html,$utf8)

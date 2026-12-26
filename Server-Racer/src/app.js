@@ -308,7 +308,7 @@ function update(){
  $('inputState').textContent=locked?kindName:source; $('source').textContent=source;$('status').textContent=live?'最終取得 '+new Date(stamp).toLocaleTimeString('ja-JP'):cur().time+'　／　'+frames.length+' 時点'
  $('play').innerHTML=icon(playing?'M9 5V19M15 5V19':'M6 4L19 12 6 20Z')
  for(let n of ['seek','play','speed','latest'])$(n).disabled=live||frames.length===1
- layout();summary();detail();list();watchRace();liveStatus()
+ layout();summary();detail();list();watchRace();liveStatus();renderBoard()
 }
 function seek(n){playing=false;idx=cl(n,0,frames.length-1);age=0;update()}
 function choose(name){stopTour();selected=name;detail();list();focusOn(name)}
@@ -317,6 +317,7 @@ $('seek').oninput=e=>seek(+e.target.value);$('latest').onclick=()=>seek(frames.l
 $('search').oninput=list
 const tabs=['inc','all','events']
 tabs.forEach((id,n)=>$(id).onclick=()=>{tab=n;tabs.forEach((a,k)=>$(a).classList.toggle('active',k===n));list()})
+/*BOARD_JS*/
 /*ASSET_JS*/
 let W,H,mode=0,hits=[],fleet=new Map(),road=0
 function resize(){
@@ -439,6 +440,7 @@ function circuit(arr,v){
  })
 }
 function draw(){
+ if(boardOpen)return
  if(race){raceFrame(0);return}
  let arr=[...fleet.values()],v=fleet.get(selected);if(!v||!W||!H)return
  hits=[]
@@ -491,6 +493,7 @@ function disconnect(){
  $('source').style.color='';$('connect').disabled=location.protocol==='file:';showAlert('')
 }
 function install(data,name,at,run=false){
+ $('grade').value=$('findHost').value=''
  if(race)leaveRace()
  wire.reset()
  frames=data;idx=at;source=name;playing=run;age=0;overview()
@@ -632,7 +635,7 @@ function liveStatus(){
  const choice=$('runMode').selectedIndex
  const n=all().length
  const blocked=live&&(all().some(h=>level(h)%3)||!$('notice').hidden)
- $('modeHint').textContent=choice===2?(blocked?'警告・障害または取得エラーがあるため、レースを開始できません。':n+' 台で自動走行'+(n>raceLimit?' ・ '+Math.ceil(n/raceLimit)+' 組で交代':'')+'。速度と順位は演出です。'):choice===1?'全景と追跡を自動で切り替えます。':'監視対象 '+n+' 台を一覧で表示します。'
+ $('modeHint').textContent=choice===2?(blocked?'警告・障害または取得エラーがあるため、レースを開始できません。':n+' 台で自動走行'+(n>raceLimit?' ・ '+Math.ceil(n/raceLimit)+' 組で交代':'')+'。速度と順位は演出です。'):choice===3?'数値と判定理由を確認し、選んだ車両を追跡できます。':choice===1?'全景と追跡を自動で切り替えます。':'監視対象 '+n+' 台を一覧で表示します。'
  $('startRace').disabled=choice===2&&!!blocked
  if(!live)return
  const levels=all().map(level),bad=levels.filter(v=>v===2).length,warn=levels.filter(v=>v===1).length
@@ -645,6 +648,7 @@ function liveStatus(){
  $('nextIssue').textContent=bad+warn>1?'次の異常を追跡':'異常を追跡'
 }
 function followHost(host){
+ if(boardOpen)showBoard(false)
  document.body.classList.remove('wall');$('wall').classList.remove('active')
  choose(host);switchTo(2)
  $('detail').parentElement?.scrollTo?.(0,0)
@@ -667,17 +671,19 @@ $('search').onkeydown=e=>{
 }
 function selectDisplay(n){
  $('runMode').selectedIndex=n
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   $('drive'+i).classList.toggle('active',i===n)
   $('drive'+i).setAttribute('aria-pressed',String(i===n))
  }
- $('startRace').textContent=['全車を表示','自動中継を開始','レースを開始'][n]+' →'
+ $('startRace').textContent=['全車を表示','自動中継を開始','レースを開始','一覧を表示'][n]+' →'
  liveStatus()
 }
-for(let n=0;n<3;n++)$('drive'+n).onclick=()=>selectDisplay(n)
-selectDisplay(0)
+for(let n=0;n<4;n++)$('drive'+n).onclick=()=>selectDisplay(n)
+let initialBoard=false
+try{initialBoard=localStorage.getItem('sr.listing')==='1'}catch{}
+selectDisplay(initialBoard?3:0)
 const openGarage=$('garage').onclick
-$('garage').onclick=()=>{openGarage();selectDisplay(tour?1:0)}
+$('garage').onclick=()=>{openGarage();selectDisplay(boardOpen?3:tour?1:0)}
 const prefKey='sr.rules'
 try{
  const pref=JSON.parse(localStorage.getItem(prefKey))
@@ -697,6 +703,8 @@ if(bundled&&!nativeMode){
  catch(e){showAlert('組込データの読み込み失敗　'+e.message)}
 }
 const flags=new URLSearchParams(location.search)
+if(flags.get('list')==='1')$('launch').hidden=true
+if((initialBoard||flags.get('list')==='1')&&!flags.has('tour')&&!flags.has('wall'))showBoard(true,false)
 if(flags.get('wall')==='1')$('wall').click()
 if(flags.get('tour')==='1')$('tour').click()
 if(!locked&&flags.get('live')==='1'){
@@ -707,6 +715,7 @@ window.addEventListener('keydown',e=>{
  if($('wireLog').open)return
  if(race){if(e.code==='Escape')leaveRace();return}
  if($('config').open)return
+ if(boardOpen&&$('launch').hidden){if(e.key==='Escape'&&e.target.tagName!=='INPUT')showBoard(false);return}
  if(e.key==='Escape'){if(!$('launch').hidden)$('launch').hidden=true;else $('backPack').click();return}
  if(e.key==='/'&&$('launch').hidden&&!['INPUT','SELECT'].includes(e.target.tagName)){
  e.preventDefault();document.body.classList.remove('wall');$('wall').classList.remove('active');$('all').click();$('search').focus();return}
