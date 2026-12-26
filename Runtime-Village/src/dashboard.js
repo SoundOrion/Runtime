@@ -68,6 +68,8 @@ function render() {
     let t = el('span', (warn(a)?'! ':'') + '#' + (shown.indexOf(a) + 1) + '  ' + a.name), v = el('b', a.state);
     v.style.color = color(a.state);
     t.append(document.createElement('br'), el('small', a.group));
+    const pic=portrait(a);
+    if(pic)b.append(pic);
     b.append(t, v);
     b.onclick = () => pick(a.id);
     return b

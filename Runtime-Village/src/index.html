@@ -8,7 +8,13 @@
 </head>
 <body>
   <header>
-    <h1><i class="roof"></i> RUNTIME <em>VILLAGE</em></h1>
+    <h1><canvas id="mascot" width="100" height="100" aria-hidden="true"></canvas>Runtime <em>Village</em></h1>
+    <span id="badge"></span><strong id="scope"></strong>
+    <small id="status"></small>
+    <details id="prefs">
+      <summary>村の設定</summary>
+      <section class="popup">
+        <h3>季節と暮らし</h3>
     <div class="row">
       <select id="season" aria-label="季節"><option value="auto">季節連動</option><option value="spring">春・桜</option><option value="summer">夏・新緑</option><option value="autumn">秋・紅葉</option><option value="winter">冬・雪景色</option></select>
       <select id="light" aria-label="時間帯"><option value="auto">時刻連動</option><option value="day">昼</option><option value="sunset">夕暮れ</option><option value="night">夜</option></select>
@@ -16,13 +22,8 @@
     </div>
     <div class="row">
       <button id="sound">環境音 OFF</button>
-      <span id="badge"></span>
-      <button id="full">全画面</button>
-    </div>
-  </header>
-  <main>
-    <div class="row">
-      <strong id="scope"></strong>
+      </div>
+      <h3>データ</h3>
       <div class="row" id="local">
         <select id="kind">
           <option>Temporal</option>
@@ -31,15 +32,18 @@
         <label class="file">データを開く<input id="file" type="file" accept=".csv,.json" hidden></label>
         <button id="example">デモに戻る</button>
       </div>
-      <small id="status"></small>
-    </div>
+      <button id="full">全画面</button>
+      </section>
+    </details>
+  </header>
+  <main>
     <div id="warning" hidden>
     </div>
     <div class="stats" id="stats">
     </div>
     <div class="layout">
       <div>
-        <section>
+        <section id="village">
           <nav>
             <div class="row">
               <select id="group" aria-label="表示対象">
@@ -48,11 +52,11 @@
               <small id="page"></small>
               <button id="next">›</button>
             </div>
-            <button id="attention">要確認へ</button><button id="tour">自動巡回 OFF</button>
+            <div class="row actions"><button id="attention">要確認へ</button><button id="tour">自動巡回 OFF</button><button id="home">全景に戻る</button></div>
           </nav>
-          <div id="maptools" style="padding:0 14px 9px"><small style="margin-right:auto">ホイールで拡大・縮小　ドラッグで移動</small><span id="percent">100%</span><button id="home">全景に戻る</button></div>
+          <div class="scene">
           <canvas tabindex="0" aria-keyshortcuts="+ - 0" aria-label="職場と住民の稼働状況" width="1200" height="680" id="view"></canvas>
-          <footer id="legend"></footer>
+          </div><div id="maptools"><span id="percent" title="ホイールで拡大縮小、ドラッグで移動">100%</span><footer id="legend"></footer></div>
         </section>
         <section id="history" style="margin-top:12px">
           <nav>
@@ -75,7 +79,7 @@
         </div>
       </div>
       <aside>
-        <h3 id="inspect"></h3>
+        <div class="row roster"><h3>住民名簿</h3><small id="inspect"></small></div>
         <input id="search" placeholder="名前・キュー・状態で検索">
         <div id="list" class="scroll">
         </div>
@@ -95,6 +99,8 @@
   <script src="canvas.js"></script>
   <script src="camera.js"></script>
   <script src="play.js"></script>
+  <script src="plush.js"></script>
+  <script src="garden.js"></script>
   <script src="village.js"></script>
   <script src="nature.js"></script>
   <script src="ambient.js"></script>

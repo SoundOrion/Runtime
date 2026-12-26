@@ -1,6 +1,7 @@
 // 共通状態、DOM 参照、監視ステータスの色
 'use strict';
-const $ = id => document.getElementById(id), cv = $('view'), c = cv.getContext('2d'), TAU = Math.PI*2;
+const $ = id => document.getElementById(id), cv = $('view'), TAU = Math.PI*2;
+let c=cv.getContext('2d');
 const args = new URLSearchParams(location.hash.slice(1)), bridge = window.chrome?.webview, native = bridge && args.has('input') && args.get('input') !== 'Demo', period = Number(args.get('seconds')) || 5;
 let lively = false, quiet = false, light = 'day';
 let arrivals = new Map(), trend = [];

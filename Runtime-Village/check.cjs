@@ -1,4 +1,5 @@
 const {createCanvas}=require('@napi-rs/canvas'),fs=require('fs'),vm=require('vm'),assert=require('assert')
+require('@napi-rs/canvas').GlobalFonts.register(Buffer.from(fs.readFileSync('src/style.css','utf8').match(/font\/ttf;base64,([A-Za-z0-9+/=]+)/)[1],'base64'),'VillageLatin');
 const source = process.argv.includes('--src')
 const html=fs.readFileSync(source?'src/index.html':'output/index.html','utf8'),cv=createCanvas(1200,680)
 let els=new Map(),elem=()=>({value:'',style:{},classList:{toggle(){}},append(){},replaceChildren(){}})

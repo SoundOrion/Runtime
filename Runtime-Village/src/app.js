@@ -174,3 +174,17 @@ setInterval(() => {
   }
 }, 14000);
 requestAnimationFrame(animate)
+
+// 単体HTMLでも初回描画後に看板の文字幅を再計算する。
+if(document.fonts){
+  Promise.allSettled(['VillageLatin','VillageMaru'].map(f=>document.fonts.load('700 16px '+f))).then(draw)
+}
+
+// 設定を閉じても監視を継続。Esc で地図に戻る。
+if(document.addEventListener){
+ const prefs=$('prefs');
+ document.addEventListener('pointerdown',e=>{if(!prefs.contains(e.target))prefs.open=false});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')prefs.open=false});
+ const logo=$('mascot').getContext('2d');
+ paintWith(logo,()=>{c.translate(50,58);c.scale(1.65,1.65);face(117,false,false)});
+}
